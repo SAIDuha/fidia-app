@@ -19,6 +19,9 @@
   // Formule choisie sur le site vitrine (?formule=mensuel|lancement|annuel) : on la retient.
   var formule = new URLSearchParams(location.search).get('formule');
   if (['mensuel', 'lancement', 'annuel'].indexOf(formule) !== -1) donnees.formule = formule;
+  // E-mail tapé sur la page d'accueil (?email=…) : déjà rempli à l'étape e-mail.
+  var emailAccueil = (new URLSearchParams(location.search).get('email') || '').trim();
+  if (emailAccueil) donnees.email = emailAccueil;
 
   var ETAPES = [
     { cle: 'metier', question: ['Vous travaillez dans', 'quel métier ?'] },

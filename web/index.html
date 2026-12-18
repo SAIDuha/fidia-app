@@ -25,43 +25,26 @@
 <body>
 <a class="skip-link" href="#contenu">Aller au contenu</a>
 
-<header class="hero">
-  <nav class="site-nav" aria-label="Navigation principale">
-    <a class="wordmark" href="/" aria-label="Fidia, accueil">fid<span class="ia">ia</span></a>
-    <ul>
-      <li class="nav-link"><a href="#comment">Comment ça marche</a></li>
-      <li class="nav-link"><a href="#tarif">Tarif</a></li>
-      <li><a class="login" href="/connexion">Se connecter</a></li>
-      <li><a class="btn nav-cta" href="/inscription">Essayer</a></li>
-    </ul>
+<header class="hx">
+  <picture>
+    <source type="image/webp" srcset="assets/img/onglerie-960.webp 960w, assets/img/onglerie-1920.webp 1920w" sizes="100vw">
+    <img class="hx-photo" src="assets/img/onglerie-1920.jpg" srcset="assets/img/onglerie-960.jpg 960w, assets/img/onglerie-1920.jpg 1920w" sizes="100vw" width="1920" height="1080" alt="Une cliente entre dans un salon de manucure et la gérante l'accueille avec le sourire" fetchpriority="high">
+  </picture>
+  <nav class="hx-nav" aria-label="Navigation principale">
+    <a class="hx-logo" href="/" aria-label="Fidia, accueil">fid<span>ia</span></a>
+    <a class="hx-lien" href="#comment">Comment ça marche</a>
+    <a class="hx-lien" href="#tarif">Tarif</a>
+    <a class="hx-lien" href="/connexion">Se connecter</a>
+    <a class="hx-cta" href="/inscription">Essayer<span class="hx-large"> gratuitement</span></a>
   </nav>
-
-  <div class="hero-scene">
-    <picture>
-      <source type="image/webp" srcset="assets/img/onglerie-960.webp 960w, assets/img/onglerie-1920.webp 1920w" sizes="100vw">
-      <img src="assets/img/onglerie-1920.jpg" srcset="assets/img/onglerie-960.jpg 960w, assets/img/onglerie-1920.jpg 1920w" sizes="100vw" width="1920" height="1080" alt="Une cliente souriante entre dans un salon de manucure et la gérante l'accueille comme une amie" fetchpriority="high">
-    </picture>
-
-    <div class="hero-overlay hero-message pop d1">
-      <span class="meta-tag">Fidia · lundi 10:02</span>
-      <p class="bubble">Sarah, ça fait 5 semaines depuis ton remplissage. Je te garde jeudi 18 h ?</p>
-    </div>
-    <p class="hero-overlay hero-reply bubble reply pop d2">Oui !!</p>
-    <p class="hero-overlay hero-result result pop d3">
-      <span class="check" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#14161A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span>
-      <span>Sarah est revenue jeudi · <span class="amount">+45 €</span></span>
-    </p>
-  </div>
-
-  <div class="hero-band">
-    <div>
-      <h1>Vos clientes <span>reviennent.</span></h1>
-      <p>Fidia leur écrit au bon moment par SMS. Vous, vous les accueillez.</p>
-    </div>
-    <div class="hero-band-side">
-      <div class="month-figure"><strong>1 240 €</strong><span>en un mois · simulation</span></div>
-      <a class="btn btn-teal" href="/inscription">Essayer gratuitement</a>
-    </div>
+  <div class="hx-centre">
+    <h1>Vos clients <span>reviennent.</span></h1>
+    <p class="hx-sous">Un QR code au comptoir. Un SMS au bon moment.</p>
+    <form class="hx-form" action="/inscription" method="get">
+      <label class="sr-only" for="hx-email">Votre e-mail</label>
+      <input id="hx-email" type="email" name="email" placeholder="Votre e-mail" autocomplete="email" required>
+      <button type="submit"><span class="hx-large">Créer mon compte</span><span class="hx-petit">Essayer</span></button>
+    </form>
   </div>
 </header>
 
