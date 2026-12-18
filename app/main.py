@@ -6,13 +6,13 @@ import asyncio
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import legal
-from .config import BASE_DIR, SECRET_KEY_FIXEE, SMS_TOURNEE_MINUTES
+from .config import BASE_DIR, SECRET_KEY_FIXEE, SMS_TOURNEE_MINUTES, URL_PUBLIQUE
 from .db import Base, ajouter_colonnes_manquantes, engine
 from .routers import affiche, auth, client, clientes, commerce, demandes, importer, reponses, sms
 
@@ -156,6 +156,17 @@ app.include_router(reponses.entrant)
 @app.get("/confidentialite", include_in_schema=False, response_class=HTMLResponse)
 def page_legale(request: Request) -> HTMLResponse:
     return HTMLResponse(legal.page_html(request.url.path.strip("/")))
+
+
+# QR code d'exemple pour le site vitrine : il mène simplement à l'accueil.
+@app.get("/qr-exemple.svg", include_in_schema=False)
+def qr_exemple(request: Request) -> Response:
+    import io
+    import segno
+    lien = (URL_PUBLIQUE or str(request.base_url).rstrip("/")) + "/"
+    tampon = io.BytesIO()
+    segno.make_qr(lien, error="m").save(tampon, kind="svg", scale=10, border=0, dark="#14161A", xmldecl=False, omitsize=True)
+    return Response(content=tampon.getvalue(), media_type="image/svg+xml", headers={"Cache-Control": "public, max-age=86400"})
 
 
 # La page de connexion (l'accueil « / » est le site vitrine).

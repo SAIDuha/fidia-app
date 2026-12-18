@@ -198,3 +198,12 @@
     });
   });
 })();
+
+// La barre du haut fonce un peu quand on quitte la photo, pour rester lisible.
+(function () {
+  var nav = document.querySelector('.hx-nav');
+  if (!nav) return;
+  function maj() { nav.classList.toggle('fonce', window.scrollY > window.innerHeight * 0.6); }
+  window.addEventListener('scroll', maj, { passive: true });
+  maj();
+})();

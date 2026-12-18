@@ -116,46 +116,31 @@
     </div>
   </section>
 
-  <section class="steps" id="comment" aria-labelledby="comment-titre">
-    <h2 class="visually-hidden" id="comment-titre">Comment ça marche</h2>
-    <ol class="panels">
-      <li class="pan p0 is-open" tabindex="0">
-        <picture class="pan-photo">
-          <source type="image/webp" srcset="assets/img/etape-scan-960.webp 960w, assets/img/etape-scan-1600.webp 1600w" sizes="(max-width: 700px) 100vw, 75vw">
-          <img src="assets/img/etape-scan-960.jpg" srcset="assets/img/etape-scan-960.jpg 960w, assets/img/etape-scan-1600.jpg 1600w" sizes="(max-width: 700px) 100vw, 75vw" width="1672" height="941" loading="lazy" alt="Au comptoir de l'onglerie, une cliente scanne le QR code avec son téléphone.">
-        </picture>
-        <span class="pan-tint" aria-hidden="true"></span><span class="pan-grad" aria-hidden="true"></span>
-        <span class="pan-num" aria-hidden="true">01</span>
-        <div class="pan-ov ov-scan"><p class="result light"><span>Sarah est inscrite · <span class="amount">10 s</span></span></p></div>
-        <span class="pan-time">Jour 1 · au comptoir</span>
-        <h3 class="pan-title">Ils scannent.</h3>
-        <span class="pan-bar" aria-hidden="true"><i></i></span>
-      </li>
-      <li class="pan p1" tabindex="0">
-        <picture class="pan-photo">
-          <source type="image/webp" srcset="assets/img/etape-message-960.webp 960w, assets/img/etape-message-1600.webp 1600w" sizes="(max-width: 700px) 100vw, 75vw">
-          <img src="assets/img/etape-message-960.jpg" srcset="assets/img/etape-message-960.jpg 960w, assets/img/etape-message-1600.jpg 1600w" sizes="(max-width: 700px) 100vw, 75vw" width="1672" height="941" loading="lazy" alt="Chez elle, la cliente sourit en lisant un message sur son téléphone.">
-        </picture>
-        <span class="pan-tint" aria-hidden="true"></span><span class="pan-grad" aria-hidden="true"></span>
-        <span class="pan-num" aria-hidden="true">02</span>
-        <div class="pan-ov ov-message"><p class="bubble">Sarah, ça fait 5 semaines depuis ton remplissage. Je te garde jeudi 18 h ?</p><p class="bubble reply">Oui !!</p></div>
-        <span class="pan-time">5 semaines plus tard</span>
-        <h3 class="pan-title"><span class="teal">Fidia</span> écrit.</h3>
-        <span class="pan-bar" aria-hidden="true"><i></i></span>
-      </li>
-      <li class="pan p2" tabindex="0">
-        <picture class="pan-photo">
-          <source type="image/webp" srcset="assets/img/etape-retour-960.webp 960w, assets/img/etape-retour-1600.webp 1600w" sizes="(max-width: 700px) 100vw, 75vw">
-          <img src="assets/img/etape-retour-960.jpg" srcset="assets/img/etape-retour-960.jpg 960w, assets/img/etape-retour-1600.jpg 1600w" sizes="(max-width: 700px) 100vw, 75vw" width="1672" height="941" loading="lazy" alt="La cliente est revenue à l'onglerie et sourit pendant sa pose.">
-        </picture>
-        <span class="pan-tint" aria-hidden="true"></span><span class="pan-grad" aria-hidden="true"></span>
-        <span class="pan-num" aria-hidden="true">03</span>
-        <div class="pan-ov ov-retour"><p class="result"><span>Sarah est revenue · <span class="amount">+45 €</span></span></p></div>
-        <span class="pan-time">Jeudi · 18 h</span>
-        <h3 class="pan-title">Ils reviennent.</h3>
-        <span class="pan-bar" aria-hidden="true"><i></i></span>
-      </li>
-    </ol>
+  <section class="etapes" id="comment" aria-labelledby="comment-titre">
+    <div class="etapes-inner">
+      <p class="et-tag">Comment ça marche</p>
+      <h2 id="comment-titre">Trois étapes. <span>Zéro effort.</span></h2>
+      <ol class="et-liste">
+        <li>
+          <div class="et-scene et-s1" aria-hidden="true">
+            <div class="et-affiche"><p class="et-affiche-nom">Lina Ongles</p><img src="/qr-exemple.svg" alt="" width="118" height="118" loading="lazy"><p class="et-affiche-bas">Scannez, c'est <b>10 s</b></p></div>
+          </div>
+          <div class="et-texte"><span class="et-n">01</span><div><h3>Ils scannent.</h3><p>Au comptoir, prénom et téléphone en 10 secondes.</p></div></div>
+        </li>
+        <li>
+          <div class="et-scene et-s2" aria-hidden="true">
+            <div class="et-sms"><p class="et-sms-qui">Lina Ongles · lundi 10:02</p><p class="et-bulle et-recue"><span class="et-long">Bonjour Sarah, cela fait 3 semaines depuis votre remplissage. On vous garde un créneau ?</span><span class="et-court">Bonjour Sarah, on vous garde un créneau ?</span></p><p class="et-bulle et-envoyee"><span class="et-long">Oui, jeudi si possible</span><span class="et-court">Oui !</span></p></div>
+          </div>
+          <div class="et-texte"><span class="et-n">02</span><div><h3><span>Fidia</span> écrit.</h3><p>Un SMS à votre nom, au bon moment selon la prestation.</p></div></div>
+        </li>
+        <li>
+          <div class="et-scene et-s3" aria-hidden="true">
+            <div class="et-gain"><p class="et-gain-lbl">Ce mois-ci, grâce à Fidia</p><p class="et-gain-chiffre">+1 240 €</p><p class="et-gain-pill">Sarah est revenue · <b>45 €</b></p></div>
+          </div>
+          <div class="et-texte"><span class="et-n">03</span><div><h3>Ils <span>reviennent.</span></h3><p>Vous voyez dans votre espace ce que ça rapporte.</p></div></div>
+        </li>
+      </ol>
+    </div>
   </section>
 
   <section class="pricing" id="tarif" aria-labelledby="tarif-titre">
