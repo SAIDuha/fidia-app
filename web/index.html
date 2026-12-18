@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Connexion · Fidia</title>
+  <meta name="theme-color" content="#14161A">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body class="conv-page">
+  <!-- Le logo Fidia (bulle retour), réutilisé en haut et à côté de chaque message -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="logo" viewBox="0 0 64 64">
+      <path d="M18 8 H46 A14 14 0 0 1 60 22 V34 A14 14 0 0 1 46 48 H26 L14 58 L16 47 A14 14 0 0 1 4 34 V22 A14 14 0 0 1 18 8 Z" fill="#2DD4BF"/>
+      <path d="M37.5 18.5 A11 11 0 1 0 43 28" fill="none" stroke="#14161A" stroke-width="4.5" stroke-linecap="round"/>
+      <path d="M43 20.5 L47.5 29 L38.5 29 Z" fill="#14161A"/>
+      <path d="M32 38 C21 31 19 25 23.5 21 C27 18 30.5 19.5 32 22.5 C33.5 19.5 37 18 40.5 21 C45 25 43 31 32 38 Z" fill="#14161A" transform="translate(32 28) scale(0.36) translate(-32 -28)"/>
+    </symbol>
+  </svg>
+
+  <div class="conv">
+    <header class="conv-haut">
+      <a class="marque" href="/" aria-label="Fidia">
+        <svg aria-hidden="true"><use href="#logo"/></svg>
+        <span class="wordmark">fid<span class="ia">ia</span></span>
+      </a>
+      <a class="pilule coral" href="/inscription.html">Créer un compte</a>
+    </header>
+
+    <main class="conv-centre">
+      <h1 class="conv-titre display">Bon <em>retour.</em></h1>
+
+      <div class="fil" id="fil" role="log" aria-live="polite" aria-label="Conversation avec Fidia"></div>
+
+      <form class="saisie" id="saisie" novalidate>
+        <!-- Champ caché pour que les gestionnaires de mots de passe retrouvent l'e-mail -->
+        <input type="email" id="identifiant" name="username" autocomplete="username" hidden>
+        <label class="visually-hidden" for="reponse" id="reponse-label">Votre e-mail</label>
+        <input id="reponse" type="email" inputmode="email" autocomplete="username" placeholder="Votre e-mail" autofocus>
+        <button type="submit">Envoyer</button>
+      </form>
+
+      <div class="conv-dessous">
+        <button class="pilule contour" type="button" id="changer" hidden>Changer d'e-mail</button>
+        <button class="pilule contour" type="button" id="oublie">Mot de passe oublié</button>
+      </div>
+    </main>
+    <footer class="pied-legal"><a href="/mentions-legales">Mentions légales</a><a href="/cgu">Conditions d'utilisation</a><a href="/confidentialite">Confidentialité</a></footer>
+  </div>
+
+  <script src="/assets/api.js"></script>
+  <script src="/assets/connexion.js"></script>
+</body>
+</html>

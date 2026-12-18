@@ -1,0 +1,237 @@
+"""Tables de la base de données."""
+import secrets
+from datetime import datetime, timezone
+
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, LargeBinary, String, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from .db import Base
+
+
+def maintenant() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def nouveau_code_public() -> str:
+    """Code court et impossible à deviner, utilisé dans le lien du QR code (ex. /c/k3Xp9QvA2m)."""
+    return secrets.token_urlsafe(8)[:10]
+
+
+class Commerce(Base):
+    """Un commerçant client de Fidia (un compte = un commerce)."""
+
+    __tablename__ = "commerces"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
+    mot_de_passe_hash: Mapped[str] = mapped_column(String(255))
+    nom: Mapped[str] = mapped_column(String(120))
+    metier: Mapped[str] = mapped_column(String(40))
+    ville: Mapped[str] = mapped_column(String(120), default="")
+    lien_avis_google: Mapped[str] = mapped_column(String(500), default="")
+    # Formule choisie sur le site vitrine (mensuel, lancement, annuel), vide si aucune.
+    # Le paiement viendra plus tard (phase 4) : pour l'instant on la retient.
+    formule: Mapped[str] = mapped_column(String(20), default="")
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)
+
+    # Lien public du QR code : /c/<code_public>
+    code_public: Mapped[str | None] = mapped_column(String(16), unique=True, index=True, default=nouveau_code_public)
+
+    # Réglages de l'affiche QR
+    affiche_couleur: Mapped[str] = mapped_column(String(10), default="ink")
+    affiche_phrase: Mapped[str] = mapped_column(String(20), default="creneau")
+    affiche_phrase_perso: Mapped[str] = mapped_column(String(80), default="")
+    affiche_recompense: Mapped[str] = mapped_column(String(20), default="")
+    affiche_recompense_perso: Mapped[str] = mapped_column(String(40), default="")
+    # Logo du commerçant (facultatif), gardé en base pour survivre aux redémarrages de Render.
+    logo_donnees: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True, default=None)
+    logo_type: Mapped[str] = mapped_column(String(40), default="")
+
+    # Page que voit le client après le scan : nombre de tampons de la carte (5, 8 ou 10)
+    # et prestations proposées (ids séparés par des virgules ; vide = toutes).
+    carte_tampons: Mapped[int] = mapped_column(Integer, default=10)
+    # SMS : heure à partir de laquelle la tournée du jour peut envoyer (heure de Paris).
+    sms_heure: Mapped[int] = mapped_column(Integer, default=10)
+    page_prestations: Mapped[str] = mapped_column(String(2000), default="")
+
+    prestations: Mapped[list["Prestation"]] = relationship(
+        back_populates="commerce",
+        cascade="all, delete-orphan",
+        order_by="Prestation.id",
+    )
+
+
+class Prestation(Base):
+    """Une prestation du commerce, avec son prix et son rythme habituel de retour."""
+
+    __tablename__ = "prestations"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    commerce_id: Mapped[int] = mapped_column(ForeignKey("commerces.id", ondelete="CASCADE"), index=True)
+    nom: Mapped[str] = mapped_column(String(120))
+    prix_centimes: Mapped[int] = mapped_column(Integer, default=0)
+    # Nombre de jours après lesquels un client revient d'habitude (ex. 21 pour un remplissage).
+    # 0 : pas de SMS pour cette prestation (dépose, réparation…).
+    rythme_jours: Mapped[int] = mapped_column(Integer)
+    # Catégorie, comme sur la carte des tarifs : « Remplissages », « Soins »…
+    categorie: Mapped[str] = mapped_column(String(60), default="")
+
+    commerce: Mapped[Commerce] = relationship(back_populates="prestations")
+
+
+class DemandeMetier(Base):
+    """Un visiteur dont le métier n'est pas dans la liste : on le recontacte pour lui préparer un espace."""
+
+    __tablename__ = "demandes_metier"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    description: Mapped[str] = mapped_column(String(500))
+    contact: Mapped[str] = mapped_column(String(255))
+    # Le moment où la personne préfère être appelée : matin, apres-midi ou soir.
+    moment: Mapped[str] = mapped_column(String(20), default="")
+    traitee: Mapped[bool] = mapped_column(default=False)
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)
+
+
+def nouveau_jeton_client() -> str:
+    return secrets.token_urlsafe(24)
+
+
+class ImportClientes(Base):
+    """Un ajout de clientes par le commerçant : un fichier importé, ou une liste tapée à la main.
+
+    Garde la preuve que le commerçant a certifié que ce sont ses clientes (RGPD), et la demande
+    du message d'accueil, qui ne part qu'une seule fois.
+    """
+
+    __tablename__ = "imports_clientes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    commerce_id: Mapped[int] = mapped_column(ForeignKey("commerces.id", ondelete="CASCADE"), index=True)
+    # « fichier » ou « main »
+    origine: Mapped[str] = mapped_column(String(10), default="fichier")
+    nom_fichier: Mapped[str] = mapped_column(String(200), default="")
+    nombre: Mapped[int] = mapped_column(Integer, default=0)
+    # Le commerçant a coché « Ce sont mes clientes » à ce moment-là.
+    certifie_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)
+    # Le commerçant a demandé le message d'accueil (une seule fois par import).
+    accueil_demande_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, default=None)
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)
+
+
+class Client(Base):
+    """Un client du commerce : venu en scannant l'affiche, importé d'un fichier ou ajouté à la main."""
+
+    __tablename__ = "clients"
+    __table_args__ = (UniqueConstraint("commerce_id", "telephone", name="un_numero_par_commerce"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    commerce_id: Mapped[int] = mapped_column(ForeignKey("commerces.id", ondelete="CASCADE"), index=True)
+    prenom: Mapped[str] = mapped_column(String(40))
+    # Nom de famille, facultatif : sert à distinguer deux Sarah dans la liste (jamais dans les SMS).
+    nom: Mapped[str] = mapped_column(String(40), default="")
+    # Comment la cliente est arrivée sur Fidia : « affiche », « import » ou « main ».
+    origine: Mapped[str] = mapped_column(String(10), default="affiche")
+    import_id: Mapped[int | None] = mapped_column(
+        ForeignKey("imports_clientes.id", ondelete="SET NULL"), nullable=True, default=None
+    )
+    # Message d'accueil après un import : demandé le…, puis réellement envoyé le… (une seule fois).
+    accueil_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, default=None)
+    accueil_envoye_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, default=None)
+    # Premier jour où le client a ouvert sa carte depuis le lien du message d'accueil.
+    carte_ouverte_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, default=None)
+    # Numéro au format international : +33612345678.
+    telephone: Mapped[str] = mapped_column(String(20))
+    # Accord pour recevoir les SMS du commerce (jamais coché d'avance), et sa date.
+    accord_sms: Mapped[bool] = mapped_column(Boolean, default=False)
+    accord_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, default=None)
+    # Le client a répondu STOP : plus aucun SMS.
+    stop: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Garde la trace du téléphone du client (cookie) pour le reconnaître au scan suivant.
+    jeton: Mapped[str] = mapped_column(String(64), unique=True, index=True, default=nouveau_jeton_client)
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)
+
+    visites: Mapped[list["Visite"]] = relationship(
+        back_populates="client", cascade="all, delete-orphan", order_by="Visite.le"
+    )
+
+
+class Visite(Base):
+    """Un passage du client, enregistré par le scan de l'affiche."""
+
+    __tablename__ = "visites"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    client_id: Mapped[int] = mapped_column(ForeignKey("clients.id", ondelete="CASCADE"), index=True)
+    commerce_id: Mapped[int] = mapped_column(ForeignKey("commerces.id", ondelete="CASCADE"), index=True)
+    # La prestation choisie (vide pour « Autre ») ; son nom est gardé même si elle est supprimée ensuite.
+    prestation_id: Mapped[int | None] = mapped_column(
+        ForeignKey("prestations.id", ondelete="SET NULL"), nullable=True, default=None
+    )
+    prestation_nom: Mapped[str] = mapped_column(String(120), default="")
+    # Rempli quand cette visite complète la carte : le client le montre au comptoir.
+    code_recompense: Mapped[str] = mapped_column(String(8), default="")
+    # Quand le commerçant a validé ce code au comptoir (vide tant qu'il n'a pas servi).
+    code_utilise_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, default=None)
+    le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant, index=True)
+
+    client: Mapped[Client] = relationship(back_populates="visites")
+
+
+class Sms(Base):
+    """Un SMS envoyé (ou simulé, ou bloqué) par Fidia pour un commerce : le journal des envois."""
+
+    __tablename__ = "sms"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    commerce_id: Mapped[int] = mapped_column(ForeignKey("commerces.id", ondelete="CASCADE"), index=True)
+    client_id: Mapped[int | None] = mapped_column(ForeignKey("clients.id", ondelete="SET NULL"), nullable=True)
+    # « relance » (Répondez OUI) ou « accueil » (après un import, avec le lien vers la carte)
+    sorte: Mapped[str] = mapped_column(String(12))
+    texte: Mapped[str] = mapped_column(String(640))
+    # « court » (numéro à 5 chiffres, on peut répondre) ou « nom » (nom du commerce, avec lien possible)
+    expediteur: Mapped[str] = mapped_column(String(8))
+    telephone: Mapped[str] = mapped_column(String(20))
+    # Combien de SMS ce message compte (un message long en compte plusieurs).
+    morceaux: Mapped[int] = mapped_column(Integer, default=1)
+    # « simule », « envoye », « echec » ou « quota » (pas envoyé : plus de SMS ce mois-ci)
+    statut: Mapped[str] = mapped_column(String(10))
+    erreur: Mapped[str] = mapped_column(String(300), default="")
+    # La prestation qui a déclenché la relance (vide pour un message d'accueil).
+    prestation: Mapped[str] = mapped_column(String(120), default="")
+    # Empêche d'envoyer deux fois la même chose (ex. « relance:12:2026-12-03 »).
+    cle: Mapped[str | None] = mapped_column(String(80), unique=True, nullable=True, default=None)
+    le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant, index=True)
+
+
+class Reponse(Base):
+    """Un SMS reçu d'un client, en réponse à une relance (« OUI », « STOP », ou autre chose)."""
+
+    __tablename__ = "reponses"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    commerce_id: Mapped[int] = mapped_column(ForeignKey("commerces.id", ondelete="CASCADE"), index=True)
+    client_id: Mapped[int | None] = mapped_column(
+        ForeignKey("clients.id", ondelete="SET NULL"), nullable=True, default=None, index=True
+    )
+    # Le SMS auquel le client répond (le dernier qu'on lui a envoyé).
+    sms_id: Mapped[int | None] = mapped_column(ForeignKey("sms.id", ondelete="SET NULL"), nullable=True, default=None)
+    telephone: Mapped[str] = mapped_column(String(20))
+    texte: Mapped[str] = mapped_column(String(640))
+    sorte: Mapped[str] = mapped_column(String(10))  # "oui" | "stop" | "autre"
+    traitee_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, default=None)
+    recue_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant, index=True)
+
+
+class JetonMotDePasse(Base):
+    """Un lien « nouveau mot de passe » envoyé par e-mail : valable 1 heure, une seule fois.
+    On ne garde que l'empreinte du jeton, jamais le jeton lui-même."""
+
+    __tablename__ = "jetons_mot_de_passe"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    commerce_id: Mapped[int] = mapped_column(ForeignKey("commerces.id", ondelete="CASCADE"), index=True)
+    empreinte: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    expire_le: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    utilise_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, default=None)
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)

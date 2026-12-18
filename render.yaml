@@ -1,0 +1,21 @@
+# Déploiement sur Render (utilisé quand on passera en ligne, étape 6).
+services:
+  - type: web
+    name: fidia
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips='*'
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: URL_PUBLIQUE
+        sync: false   # à remplir sur Render, ex. https://app.fidia.fr
+      - key: DATABASE_URL
+        fromDatabase:
+          name: fidia-db
+          property: connectionString
+
+databases:
+  - name: fidia-db

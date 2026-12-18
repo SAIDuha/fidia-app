@@ -1,0 +1,181 @@
+"""Point d'entrée du serveur Fidia.
+
+En local : uvicorn app.main:app --reload
+"""
+import asyncio
+import logging
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
+
+from . import legal
+from .config import BASE_DIR, SECRET_KEY_FIXEE, SMS_TOURNEE_MINUTES
+from .db import Base, ajouter_colonnes_manquantes, engine
+from .routers import affiche, auth, client, clientes, commerce, demandes, importer, reponses, sms
+
+logger = logging.getLogger("fidia")
+
+journal = logging.getLogger("fidia.sms")
+
+
+def tournee_une_fois() -> None:
+    from .config import SMS_MODE
+    from .db import SessionLocal
+    from .sms import tournee
+    with SessionLocal() as db:
+        if SMS_MODE == "ovh":
+            # D'abord les réponses et les STOP : on ne relance pas quelqu'un qui vient de dire STOP.
+            from .ovh import relever_reponses, relire_liste_noire
+            try:
+                recues, stops = relever_reponses(db), relire_liste_noire(db)
+                if recues or stops:
+                    journal.info("OVH : %s réponse(s), %s STOP", recues, stops)
+            except Exception:
+                journal.exception("Lecture des réponses OVH impossible")
+        bilan = tournee(db)
+        from .menage import oublier_anciens
+        try:
+            oublies = oublier_anciens(db)
+            if oublies:
+                journal.info("Ménage : %s client(s) sans passage depuis 3 ans supprimé(s)", oublies)
+        except Exception:
+            journal.exception("Ménage des anciens clients impossible")
+    if bilan["envoyes"] or bilan["quota"] or bilan["echecs"]:
+        journal.info("Tournée des SMS : %s", bilan)
+
+
+async def tournee_reguliere() -> None:
+    """Toutes les quelques minutes, la tournée des SMS (elle ne fait rien hors des heures d'envoi)."""
+    while True:
+        try:
+            await asyncio.to_thread(tournee_une_fois)
+        except Exception:  # une erreur ne doit jamais arrêter le serveur
+            journal.exception("La tournée des SMS a échoué")
+        await asyncio.sleep(SMS_TOURNEE_MINUTES * 60)
+
+
+@asynccontextmanager
+async def cycle_de_vie(_app):
+    tache = asyncio.create_task(tournee_reguliere()) if SMS_TOURNEE_MINUTES > 0 else None
+    yield
+    if tache:
+        tache.cancel()
+
+
+app = FastAPI(title="Fidia", version="0.1.0", docs_url="/api/docs", redoc_url=None, lifespan=cycle_de_vie)
+
+# V1 : les tables sont créées au démarrage. Plus tard, on passera à des migrations (Alembic).
+Base.metadata.create_all(bind=engine)
+ajouter_colonnes_manquantes()
+
+if not SECRET_KEY_FIXEE:
+    logger.warning("SECRET_KEY n'est pas fixée : les sessions seront perdues à chaque redémarrage.")
+
+# Libellés français des champs, pour des messages d'erreur lisibles.
+_CHAMPS = {
+    "email": "L'e-mail",
+    "mot_de_passe": "Le mot de passe",
+    "nom": "Le nom",
+    "metier": "Le métier",
+    "ville": "La ville",
+    "lien_avis_google": "Le lien Google",
+    "prix_centimes": "Le prix",
+    "rythme_jours": "Le rythme",
+    "description": "La description",
+    "contact": "Le contact",
+    "moment": "Le moment",
+    "couleur": "La couleur",
+    "phrase": "La phrase",
+    "phrase_perso": "Votre phrase",
+    "recompense": "La récompense",
+    "recompense_perso": "Votre récompense",
+    "image": "Le logo",
+    "categorie": "La catégorie",
+    "formule": "La formule",
+    "prenom": "Le prénom",
+    "telephone": "Le téléphone",
+    "tampons": "Le nombre de tampons",
+    "clientes": "La liste des clients",
+    "origine": "L'origine",
+}
+
+
+def _message_francais(erreur: dict) -> str:
+    champ = str(erreur.get("loc", ["", ""])[-1])
+    nom = _CHAMPS.get(champ, "Ce champ")
+    type_erreur = erreur.get("type", "")
+    contexte = erreur.get("ctx") or {}
+    if type_erreur == "value_error":
+        return str(contexte.get("error", "Valeur invalide."))
+    if type_erreur == "missing":
+        return f"{nom} est obligatoire."
+    if type_erreur == "string_too_short":
+        minimum = contexte.get("min_length", 1)
+        if minimum <= 1:
+            return f"{nom} est obligatoire."
+        return f"{nom} doit faire au moins {minimum} caractères."
+    if type_erreur == "string_too_long":
+        return f"{nom} est trop long."
+    if type_erreur in {"greater_than_equal", "less_than_equal", "int_parsing", "int_type"}:
+        return f"{nom} n'est pas valable."
+    return f"{nom} n'est pas valable."
+
+
+@app.exception_handler(RequestValidationError)
+async def erreurs_en_francais(_: Request, exc: RequestValidationError) -> JSONResponse:
+    erreurs = exc.errors()
+    message = _message_francais(erreurs[0]) if erreurs else "Données invalides."
+    return JSONResponse(status_code=422, content={"detail": message})
+
+
+@app.get("/api/sante", tags=["Système"])
+def sante() -> dict[str, str]:
+    return {"statut": "ok"}
+
+
+app.include_router(auth.router)
+app.include_router(commerce.router)
+app.include_router(demandes.router)
+app.include_router(affiche.router)
+app.include_router(client.router)
+app.include_router(clientes.router)
+app.include_router(importer.router)
+app.include_router(sms.router)
+app.include_router(reponses.router)
+app.include_router(reponses.entrant)
+
+# L'interface du commerçant (pages HTML, CSS, JS). Toujours en dernier.
+
+
+# Les pages légales (texte rempli avec EDITEUR_NOM, EDITEUR_ADRESSE… du fichier .env).
+@app.get("/mentions-legales", include_in_schema=False, response_class=HTMLResponse)
+@app.get("/cgu", include_in_schema=False, response_class=HTMLResponse)
+@app.get("/confidentialite", include_in_schema=False, response_class=HTMLResponse)
+def page_legale(request: Request) -> HTMLResponse:
+    return HTMLResponse(legal.page_html(request.url.path.strip("/")))
+
+
+# Adresses sans « .html », utilisées par le site vitrine (ex. /inscription?formule=annuel).
+@app.get("/inscription", include_in_schema=False)
+@app.get("/connexion", include_in_schema=False)
+@app.get("/espace", include_in_schema=False)
+def adresse_propre(request: Request) -> RedirectResponse:
+    page = {"/inscription": "/inscription.html", "/connexion": "/", "/espace": "/espace.html"}[request.url.path]
+    requete = request.url.query
+    return RedirectResponse(page + ("?" + requete if requete else ""), status_code=307)
+
+
+@app.middleware("http")
+async def toujours_la_derniere_version(request: Request, call_next):
+    """Le navigateur revérifie les pages, scripts et styles à chaque visite : après une mise à jour,
+    personne ne reste avec l'ancien JavaScript ou l'ancien CSS en cache."""
+    reponse = await call_next(request)
+    if not request.url.path.startswith("/api/") and "cache-control" not in reponse.headers:
+        reponse.headers["Cache-Control"] = "no-cache"
+    return reponse
+
+
+app.mount("/", StaticFiles(directory=BASE_DIR / "web", html=True), name="web")

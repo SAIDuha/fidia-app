@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Créer mon compte · Fidia</title>
+  <meta name="theme-color" content="#F6F4EF">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body class="clair-page">
+  <!-- Logo Fidia (bulle retour), version verte pour fond clair -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="logo" viewBox="0 0 64 64">
+      <path d="M18 8 H46 A14 14 0 0 1 60 22 V34 A14 14 0 0 1 46 48 H26 L14 58 L16 47 A14 14 0 0 1 4 34 V22 A14 14 0 0 1 18 8 Z" fill="#0F766E"/>
+      <path d="M37.5 18.5 A11 11 0 1 0 43 28" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round"/>
+      <path d="M43 20.5 L47.5 29 L38.5 29 Z" fill="#FFFFFF"/>
+      <path d="M32 38 C21 31 19 25 23.5 21 C27 18 30.5 19.5 32 22.5 C33.5 19.5 37 18 40.5 21 C45 25 43 31 32 38 Z" fill="#FFC9BA" transform="translate(32 28) scale(0.36) translate(-32 -28)"/>
+    </symbol>
+  </svg>
+
+  <div class="page-claire">
+    <header class="conv-haut">
+      <a class="marque" href="/" aria-label="Fidia">
+        <svg aria-hidden="true"><use href="#logo"/></svg>
+        <span class="wordmark">fid<span class="ia">ia</span></span>
+      </a>
+      <a class="pilule coral" href="/">J'ai déjà un compte</a>
+    </header>
+
+    <main class="clair-centre">
+      <div id="etape" aria-live="polite"></div>
+    </main>
+  </div>
+
+  <script src="/assets/api.js"></script>
+  <script src="/assets/inscription.js"></script>
+</body>
+</html>

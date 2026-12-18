@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mon comptoir · Fidia</title>
+  <meta name="theme-color" content="#F6F4EF">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body class="cpt-page">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="logo" viewBox="0 0 64 64">
+      <path d="M18 8 H46 A14 14 0 0 1 60 22 V34 A14 14 0 0 1 46 48 H26 L14 58 L16 47 A14 14 0 0 1 4 34 V22 A14 14 0 0 1 18 8 Z" fill="#0F766E"/>
+      <path d="M37.5 18.5 A11 11 0 1 0 43 28" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round"/>
+      <path d="M43 20.5 L47.5 29 L38.5 29 Z" fill="#FFFFFF"/>
+      <path d="M32 38 C21 31 19 25 23.5 21 C27 18 30.5 19.5 32 22.5 C33.5 19.5 37 18 40.5 21 C45 25 43 31 32 38 Z" fill="#FFC9BA" transform="translate(32 28) scale(0.36) translate(-32 -28)"/>
+    </symbol>
+    <symbol id="qr" viewBox="0 0 21 21">
+      <path fill="#14161A" d="M0 0h7v7H0zM2 2v3h3V2zM14 0h7v7h-7zM16 2v3h3V2zM0 14h7v7H0zM2 16v3h3v-3z"/>
+      <path fill="#0F766E" d="M9 1h2v2H9zM9 5h3v2H9zM9 9h2v2H9zM13 9h3v2h-3zM18 9h3v2h-3zM9 13h2v3H9zM13 13h3v2h-3zM17 15h4v2h-4zM12 18h3v3h-3zM18 19h3v2h-3z"/>
+    </symbol>
+  </svg>
+
+  <div class="cpt" id="cpt" hidden>
+    <header class="cpt-haut">
+      <a class="marque" href="/espace.html" aria-label="Fidia, mon comptoir">
+        <svg aria-hidden="true"><use href="#logo"/></svg>
+        <span class="wordmark">fid<span class="ia">ia</span></span>
+      </a>
+      <nav class="cpt-onglets" role="tablist" aria-label="Mon espace">
+        <button role="tab" id="tab-comptoir" aria-controls="vue-comptoir" aria-selected="true">Comptoir</button>
+        <button role="tab" id="tab-clientes" aria-controls="vue-clientes" aria-selected="false">Clients</button>
+        <button role="tab" id="tab-messages" aria-controls="vue-messages" aria-selected="false">Messages<b class="pastille-onglet" id="tab-messages-n" hidden></b></button>
+        <button role="tab" id="tab-prestations" aria-controls="vue-prestations" aria-selected="false">Prestations</button>
+        <button role="tab" id="tab-affiche" aria-controls="vue-affiche" aria-selected="false">Mon affiche</button>
+        <button role="tab" id="tab-commerce" aria-controls="vue-commerce" aria-selected="false">Mon commerce</button>
+      </nav>
+      <div class="cpt-qui">
+        <span class="nom-commerce" id="nom-commerce"></span>
+        <button class="pilule contour-clair" type="button" id="sortir">Se déconnecter</button>
+      </div>
+    </header>
+
+    <!-- Comptoir : seulement les résultats et la prochaine chose à faire -->
+    <main class="cpt-vue cpt-vue-comptoir" id="vue-comptoir" role="tabpanel" aria-labelledby="tab-comptoir">
+      <div class="tb">
+        <div class="tb-haut">
+          <div>
+            <h1 class="display" id="tdb-h1">Bonjour. <em>Voici votre mois.</em></h1>
+            <p id="tdb-sous"></p>
+          </div>
+          <div class="seg" role="group" aria-label="Période">
+            <button type="button" data-periode="semaine">Semaine</button>
+            <button type="button" data-periode="mois" class="on">Mois</button>
+            <button type="button" data-periode="annee">Année</button>
+          </div>
+        </div>
+        <div class="bento" id="tdb"></div>
+      </div>
+    </main>
+
+    <!-- Clientes -->
+    <main class="cpt-vue" id="vue-clientes" role="tabpanel" aria-labelledby="tab-clientes" hidden>
+      <div class="cs" id="cs">
+        <div class="cs-haut">
+          <div>
+            <h1 class="display" id="cs-h1">Qui revient <em>quand.</em></h1>
+            <p class="cs-total" id="cs-total"></p>
+          </div>
+          <div class="cs-outils">
+            <label class="cs-cherche">
+              <span class="sr-only">Rechercher un client</span>
+              <input id="cs-q" type="search" placeholder="Rechercher un prénom ou un numéro" autocomplete="off" spellcheck="false">
+              <button type="button" id="cs-effacer" hidden>Effacer</button>
+            </label>
+            <form class="cs-code" id="cs-code" autocomplete="off">
+              <label for="cs-code-champ">Code</label>
+              <input id="cs-code-champ" maxlength="4" placeholder="K7P2" spellcheck="false">
+              <button class="pilule sombre" type="submit">Vérifier</button>
+            </form>
+            <button class="pilule cs-ajouter" type="button" id="cs-ajouter">Ajouter des clients</button>
+          </div>
+          <div class="cs-outils" id="cs-imp-outils" hidden></div>
+        </div>
+        <div class="cs-verdict" id="cs-verdict" role="status" hidden></div>
+        <div class="cs-colonnes" id="cs-colonnes"></div>
+        <div class="cs-recherche" id="cs-recherche" hidden>
+          <div class="cs-resultats" id="cs-resultats"></div>
+          <div class="cs-grande-fiche" id="cs-grande-fiche"></div>
+        </div>
+        <div class="cs-vide" id="cs-vide" hidden>
+          <b>Aucun client pour l'instant.</b>
+          <span>Posez votre affiche sur le comptoir : chaque client qui scanne apparaît ici, avec le jour où Fidia le relancera. Vous avez déjà une liste ? Ajoutez-la.</span>
+          <span class="cs-vide-actions">
+            <button class="pilule coral" type="button" id="cs-vers-affiche">Voir mon affiche</button>
+            <button class="pilule" type="button" id="cs-vide-ajouter">Ajouter mes clients</button>
+          </span>
+        </div>
+        <div class="cs-import" id="cs-import" hidden></div>
+        <div class="cs-pop" id="cs-pop" role="dialog" aria-label="Fiche client" hidden></div>
+      </div>
+    </main>
+
+    <!-- Prestations : la carte des tarifs à gauche, le téléphone de la cliente à droite -->
+    <!-- Messages : les SMS de la semaine, partis et prévus -->
+    <main class="cpt-vue" id="vue-messages" role="tabpanel" aria-labelledby="tab-messages" hidden>
+      <div class="cs ms" id="ms">
+        <div class="cs-haut">
+          <div>
+            <h1 class="display" id="ms-h1">Vos SMS, <em>cette semaine.</em></h1>
+            <p class="cs-total" id="ms-total"></p>
+          </div>
+          <div class="ms-haut-droite">
+            <input class="rp-cherche" id="rp-cherche" type="search" placeholder="Chercher un client" aria-label="Chercher un client" autocomplete="off" hidden>
+            <div class="ms-mini ms-sem"><div><b id="ms-compte"></b><span>ce mois</span></div><div class="ms-barre"><i id="ms-barre"></i></div></div>
+            <label class="ms-reglage ms-sem"><span>Envoi à</span><select id="ms-heure"></select></label>
+            <div class="ms-nav ms-sem">
+              <button class="pilule" type="button" id="ms-avant">Précédente</button>
+              <select id="ms-semaine" aria-label="Choisir une semaine"></select>
+              <button class="pilule" type="button" id="ms-apres">Suivante</button>
+            </div>
+            <div class="ms-bascule" role="group" aria-label="Que voir">
+              <button type="button" id="ms-voir-semaine" class="on">La semaine</button>
+              <button type="button" id="ms-voir-reponses">Réponses<b id="ms-voir-n" hidden></b></button>
+            </div>
+          </div>
+        </div>
+        <div class="ms-semaine" id="ms-grille"></div>
+        <div class="rp-cols" id="rp-cols" hidden></div>
+      </div>
+    </main>
+
+    <main class="cpt-vue" id="vue-prestations" role="tabpanel" aria-labelledby="tab-prestations" hidden>
+      <div class="ps">
+        <div class="ps-liste" id="ps-liste"></div>
+        <div class="ps-tel" aria-label="Le SMS que reçoit le client">
+          <div class="ps-ecran">
+            <div class="ps-haut"><span class="ps-av" id="ps-av"></span><b id="ps-expediteur"></b></div>
+            <div class="ps-fil" id="ps-fil" aria-live="polite"></div>
+          </div>
+        </div>
+        <div class="ps-menu" id="ps-menu" role="dialog" aria-label="Quand le SMS part" hidden></div>
+      </div>
+    </main>
+
+    <!-- Mon affiche : le studio -->
+    <main class="cpt-vue" id="vue-affiche" role="tabpanel" aria-labelledby="tab-affiche" hidden>
+      <div class="afb">
+        <h1 class="sr-only" id="titre-affiche">Votre affiche et la page de vos clients</h1>
+        <div class="af-seg" role="group" aria-label="Ce que vous personnalisez">
+          <button type="button" data-vue="affiche" aria-pressed="true">L'affiche</button>
+          <button type="button" data-vue="page" aria-pressed="false">La page client</button>
+        </div>
+        <div class="af-scene pc-scene" id="pc-scene" hidden>
+          <p class="af-aide pc-aide" id="pc-aide">Ce que vos clients voient après avoir scanné. Cliquez sur la carte, les tampons ou les prestations pour les changer.</p>
+          <div class="pc-tel" aria-label="Aperçu de la page client"><div class="cl apercu" id="pc-apercu"></div></div>
+          <div class="af-pop pc-pop" id="pc-pop" role="dialog" aria-label="Personnaliser" hidden></div>
+        </div>
+        <div class="af-scene" id="af-scene">
+          <p class="af-aide">Cliquez sur la phrase ou sur la récompense de l'affiche pour la changer.</p>
+          <article class="affiche t-ink" id="affiche" aria-label="Aperçu de votre affiche">
+            <div class="tete">
+              <img class="clogo" id="af-clogo" alt="" hidden>
+              <div><div class="k" id="af-k"></div><div class="n" id="af-nom"></div></div>
+            </div>
+            <p class="accroche af-zone-clic" id="af-accroche" role="button" tabindex="0" aria-haspopup="true" aria-controls="af-pop-phrase" aria-label="Changer la phrase"></p>
+            <div class="milieu">
+              <div class="qr">
+                <img id="af-qr" alt="QR code à scanner">
+                <span class="centre"><svg aria-hidden="true"><use href="#logo"/></svg></span>
+              </div>
+              <div class="coupon af-zone-clic" id="af-coupon" role="button" tabindex="0" aria-haspopup="true" aria-controls="af-pop-rec" aria-label="Changer la récompense"><b id="af-coupon-gros"></b><span id="af-coupon-detail"></span></div>
+            </div>
+            <div class="pied">
+              <span class="scan">Scannez avec l'appareil photo</span>
+              <span class="avec"><small>avec</small><svg aria-hidden="true"><use href="#logo"/></svg><span>fid<span class="ia">ia</span></span></span>
+            </div>
+          </article>
+
+          <div class="af-pop" id="af-pop-phrase" role="dialog" aria-label="Choisir la phrase" hidden>
+            <div class="af-phrases" id="af-phrases" role="group" aria-label="Phrase d'accroche"></div>
+            <input class="af-champ" id="af-phrase-perso" maxlength="80" placeholder="Ex. Scannez et recevez votre soin des mains offert" aria-label="Votre propre phrase" hidden>
+          </div>
+          <div class="af-pop" id="af-pop-rec" role="dialog" aria-label="Choisir la récompense" hidden>
+            <div class="af-recompenses" id="af-recompenses" role="group" aria-label="Récompense"></div>
+            <input class="af-champ" id="af-recompense-perso" maxlength="40" placeholder="Ex. Un soin des mains offert" aria-label="Votre récompense" hidden>
+          </div>
+        </div>
+
+        <div class="af-dock">
+          <span class="af-dock-lab">Couleur</span>
+          <div class="af-couleurs" id="af-couleurs" role="group" aria-label="Couleur de l'affiche">
+            <button type="button" data-c="ink" aria-label="Noir" style="background:#14161A"></button>
+            <button type="button" data-c="cream" aria-label="Crème" style="background:#F6F4EF"></button>
+            <button type="button" data-c="teal" aria-label="Vert" style="background:#0F766E"></button>
+            <button type="button" data-c="coral" aria-label="Orange" style="background:#E5482B"></button>
+          </div>
+          <span class="af-sep"></span>
+          <div class="af-logo">
+            <span class="zone" id="af-zone"></span>
+            <label class="af-dock-btn">Ajouter mon logo<input type="file" id="af-fichier" accept="image/png,image/jpeg,image/webp"></label>
+            <button class="af-lien" type="button" id="af-retirer" hidden>Retirer</button>
+          </div>
+          <span class="af-sep"></span>
+          <span class="etat" id="af-etat" aria-live="polite"></span>
+          <a class="pilule contour-clair" id="pc-ouvrir" href="#" target="_blank" rel="noopener" hidden>Ouvrir la page</a>
+          <button class="pilule contour-clair" type="button" id="af-imprimer">Imprimer</button>
+          <button class="pilule coral" type="button" id="af-pdf">Télécharger en PDF</button>
+        </div>
+      </div>
+    </main>
+
+    <!-- Mon commerce -->
+    <main class="cpt-vue" id="vue-commerce" role="tabpanel" aria-labelledby="tab-commerce" hidden>
+      <div class="cpt-page-vue">
+        <h1 class="display">Votre <em>commerce.</em></h1>
+        <p class="intro">Ces informations apparaissent dans les messages envoyés à vos clients.</p>
+        <form class="carte" id="form-commerce" style="background:#FFFFFF;border:1.5px solid var(--border)" novalidate>
+          <p class="erreur" id="erreur-commerce" role="alert"></p>
+          <div class="grille-2">
+            <label class="champ"><span>Nom du commerce</span><input class="input" type="text" name="nom" maxlength="120"></label>
+            <label class="champ"><span>Métier</span><select class="input" name="metier" id="select-metier"></select></label>
+            <label class="champ"><span>Ville</span><input class="input" type="text" name="ville" maxlength="120"></label>
+            <label class="champ">
+              <span>Lien pour laisser un avis Google</span>
+              <input class="input" type="url" name="lien_avis_google" maxlength="500" placeholder="https://g.page/r/...">
+              <small>Dans votre fiche Google : « Demander des avis », puis copiez le lien.</small>
+            </label>
+          </div>
+          <button class="bouton teal" type="submit">Enregistrer</button>
+        </form>
+      </div>
+    </main>
+  </div>
+
+  <p class="chargement" id="chargement">Chargement…</p>
+
+  <script src="/assets/api.js"></script>
+  <script src="/assets/carte-client.js"></script>
+  <script src="/assets/espace.js"></script>
+</body>
+</html>

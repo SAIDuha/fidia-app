@@ -1,0 +1,4 @@
+# Pour lancer les tests : pip install -r requirements-dev.txt puis pytest
+-r requirements.txt
+pytest>=8
+httpx>=0.27

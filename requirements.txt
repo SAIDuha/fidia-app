@@ -1,0 +1,9 @@
+fastapi>=0.115
+uvicorn[standard]>=0.30
+SQLAlchemy>=2.0.30
+psycopg[binary]>=3.2
+PyJWT>=2.8
+segno>=1.6
+tzdata>=2024.1  # fuseau Europe/Paris sous Windows
+openpyxl>=3.1
+ovh>=1.1
