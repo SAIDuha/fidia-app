@@ -741,3 +741,5 @@ a { color: inherit; }
   .hx-form { padding-left: 20px; }
   .hx-form button { padding: 16px 22px; }
 }
+@media (max-width: 760px) { .hx-photo { object-position: center 40%; } }
+@media (max-width: 760px) { .hx-centre { padding-bottom: 5vh; } .hx-sous { margin: 18px 0 26px; } }
