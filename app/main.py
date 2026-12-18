@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import legal
@@ -158,12 +158,17 @@ def page_legale(request: Request) -> HTMLResponse:
     return HTMLResponse(legal.page_html(request.url.path.strip("/")))
 
 
+# La page de connexion (l'accueil « / » est le site vitrine).
+@app.get("/connexion", include_in_schema=False)
+def page_connexion() -> FileResponse:
+    return FileResponse(BASE_DIR / "web" / "connexion.html")
+
+
 # Adresses sans « .html », utilisées par le site vitrine (ex. /inscription?formule=annuel).
 @app.get("/inscription", include_in_schema=False)
-@app.get("/connexion", include_in_schema=False)
 @app.get("/espace", include_in_schema=False)
 def adresse_propre(request: Request) -> RedirectResponse:
-    page = {"/inscription": "/inscription.html", "/connexion": "/", "/espace": "/espace.html"}[request.url.path]
+    page = {"/inscription": "/inscription.html", "/espace": "/espace.html"}[request.url.path]
     requete = request.url.query
     return RedirectResponse(page + ("?" + requete if requete else ""), status_code=307)
 

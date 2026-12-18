@@ -226,3 +226,7 @@ Aucun SMS les dimanches et les jours fériés (Jour de l'an, lundi de Pâques, 1
 ## Pages légales
 
 `/mentions-legales`, `/cgu` et `/confidentialite`. Liens en bas de la page de connexion, à la création de compte et sur la case SMS de la carte client. Le nom de l'éditeur, l'adresse et le téléphone se règlent dans `.env` (`EDITEUR_NOM`, `EDITEUR_ADRESSE`, `EDITEUR_TELEPHONE`, `CONTACT_EMAIL`), sans toucher au code.
+
+## Site vitrine
+
+Le site vitrine est dans l'appli : `/` (fichier `web/index.html`, images et styles dans `web/assets/css|img|js`). La connexion est sur `/connexion`, l'inscription sur `/inscription`. Une seule adresse pour tout : https://fidiapro.fr.

@@ -1,21 +1,49 @@
-# Déploiement sur Render (utilisé quand on passera en ligne, étape 6).
+# Déploiement sur Render. Tout est en Europe (Francfort), au plus près des clients.
+# La base de données est chez Supabase (gratuite, Francfort) : son adresse se colle dans DATABASE_URL.
+# Prendre l'adresse « Session pooler » (Render ne parle pas IPv6, l'adresse directe ne marcherait pas).
+# Supabase met en pause une base gratuite inutilisée pendant 1 semaine : Fidia la lit toutes les 10 minutes,
+# jour et nuit, donc ça n'arrive pas tant que le serveur tourne.
+# Le serveur est en formule payante : la formule gratuite s'endort au bout de 15 minutes (les SMS ne partiraient plus).
 services:
   - type: web
     name: fidia
     runtime: python
+    region: frankfurt
+    plan: starter
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips='*'
+    healthCheckPath: /api/sante
     envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
       - key: SECRET_KEY
         generateValue: true
       - key: COOKIE_SECURE
         value: "true"
       - key: URL_PUBLIQUE
-        sync: false   # à remplir sur Render, ex. https://app.fidia.fr
+        value: https://fidiapro.fr
       - key: DATABASE_URL
-        fromDatabase:
-          name: fidia-db
-          property: connectionString
+        sync: false   # l'adresse « Session pooler » donnée par Supabase (postgresql://…)
+      - key: SMS_MODE
+        value: simulation   # passer à « ovh » le jour du lancement
+      - key: OVH_APPLICATION_KEY
+        sync: false
+      - key: OVH_APPLICATION_SECRET
+        sync: false
+      - key: OVH_CONSUMER_KEY
+        sync: false
+      - key: OVH_SMS_COMPTE
+        sync: false
+      - key: OVH_EXPEDITEUR
+        sync: false
+      - key: SMTP_HOTE
+        value: ssl0.ovh.net
+      - key: SMTP_PORT
+        value: "465"
+      - key: SMTP_UTILISATEUR
+        value: contact@fidiapro.fr
+      - key: SMTP_MOT_DE_PASSE
+        sync: false
+      - key: EDITEUR_NOM
+        value: L'équipe Fidia
 
-databases:
-  - name: fidia-db

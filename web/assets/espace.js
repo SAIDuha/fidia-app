@@ -12,7 +12,7 @@
   }
 
   function sortirSiDeconnecte(err) {
-    if (err && err.statut === 401) { location.replace('/'); return true; }
+    if (err && err.statut === 401) { location.replace('/connexion'); return true; }
     return false;
   }
 
@@ -3286,7 +3286,7 @@
 
   document.getElementById('sortir').addEventListener('click', async function () {
     try { await Fidia.api('/api/auth/deconnexion', { method: 'POST' }); } catch (e) { /* on sort quand même */ }
-    location.replace('/');
+    location.replace('/connexion');
   });
 
   // ---------- Démarrage ----------

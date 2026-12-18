@@ -1,58 +1,230 @@
-<!DOCTYPE html>
-<html lang="fr">
+<!doctype html>
+<html lang="fr" class="no-js">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Connexion · Fidia</title>
-  <meta name="theme-color" content="#14161A">
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/style.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fidia — vos clientes reviennent</title>
+<meta name="description" content="Fidia écrit au bon moment à vos clients par SMS, remplit vos créneaux vides et récolte vos avis Google. Pour les ongleries, barbiers, toiletteurs, garages et salles de sport.">
+<meta name="theme-color" content="#14161A">
+<link rel="canonical" href="https://fidiapro.fr/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Fidia — vos clientes reviennent">
+<meta property="og:description" content="L'assistant qui fait revenir les clients des petits commerces.">
+<meta property="og:url" content="https://fidiapro.fr/">
+<meta property="og:image" content="https://fidiapro.fr/assets/img/og-image.jpg">
+<meta property="og:locale" content="fr_FR">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap">
+<link rel="preload" as="image" href="assets/img/onglerie-1920.webp" imagesrcset="assets/img/onglerie-960.webp 960w, assets/img/onglerie-1920.webp 1920w" imagesizes="100vw" type="image/webp">
+<link rel="stylesheet" href="assets/css/style.css">
+<script src="assets/js/main.js" defer></script>
 </head>
-<body class="conv-page">
-  <!-- Le logo Fidia (bulle retour), réutilisé en haut et à côté de chaque message -->
-  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-    <symbol id="logo" viewBox="0 0 64 64">
-      <path d="M18 8 H46 A14 14 0 0 1 60 22 V34 A14 14 0 0 1 46 48 H26 L14 58 L16 47 A14 14 0 0 1 4 34 V22 A14 14 0 0 1 18 8 Z" fill="#2DD4BF"/>
-      <path d="M37.5 18.5 A11 11 0 1 0 43 28" fill="none" stroke="#14161A" stroke-width="4.5" stroke-linecap="round"/>
-      <path d="M43 20.5 L47.5 29 L38.5 29 Z" fill="#14161A"/>
-      <path d="M32 38 C21 31 19 25 23.5 21 C27 18 30.5 19.5 32 22.5 C33.5 19.5 37 18 40.5 21 C45 25 43 31 32 38 Z" fill="#14161A" transform="translate(32 28) scale(0.36) translate(-32 -28)"/>
-    </symbol>
-  </svg>
+<body>
+<a class="skip-link" href="#contenu">Aller au contenu</a>
 
-  <div class="conv">
-    <header class="conv-haut">
-      <a class="marque" href="/" aria-label="Fidia">
-        <svg aria-hidden="true"><use href="#logo"/></svg>
-        <span class="wordmark">fid<span class="ia">ia</span></span>
-      </a>
-      <a class="pilule coral" href="/inscription.html">Créer un compte</a>
-    </header>
+<header class="hero">
+  <nav class="site-nav" aria-label="Navigation principale">
+    <a class="wordmark" href="/" aria-label="Fidia, accueil">fid<span class="ia">ia</span></a>
+    <ul>
+      <li class="nav-link"><a href="#comment">Comment ça marche</a></li>
+      <li class="nav-link"><a href="#tarif">Tarif</a></li>
+      <li><a class="login" href="/connexion">Se connecter</a></li>
+      <li><a class="btn nav-cta" href="/inscription">Essayer</a></li>
+    </ul>
+  </nav>
 
-    <main class="conv-centre">
-      <h1 class="conv-titre display">Bon <em>retour.</em></h1>
+  <div class="hero-scene">
+    <picture>
+      <source type="image/webp" srcset="assets/img/onglerie-960.webp 960w, assets/img/onglerie-1920.webp 1920w" sizes="100vw">
+      <img src="assets/img/onglerie-1920.jpg" srcset="assets/img/onglerie-960.jpg 960w, assets/img/onglerie-1920.jpg 1920w" sizes="100vw" width="1920" height="1080" alt="Une cliente souriante entre dans un salon de manucure et la gérante l'accueille comme une amie" fetchpriority="high">
+    </picture>
 
-      <div class="fil" id="fil" role="log" aria-live="polite" aria-label="Conversation avec Fidia"></div>
-
-      <form class="saisie" id="saisie" novalidate>
-        <!-- Champ caché pour que les gestionnaires de mots de passe retrouvent l'e-mail -->
-        <input type="email" id="identifiant" name="username" autocomplete="username" hidden>
-        <label class="visually-hidden" for="reponse" id="reponse-label">Votre e-mail</label>
-        <input id="reponse" type="email" inputmode="email" autocomplete="username" placeholder="Votre e-mail" autofocus>
-        <button type="submit">Envoyer</button>
-      </form>
-
-      <div class="conv-dessous">
-        <button class="pilule contour" type="button" id="changer" hidden>Changer d'e-mail</button>
-        <button class="pilule contour" type="button" id="oublie">Mot de passe oublié</button>
-      </div>
-    </main>
-    <footer class="pied-legal"><a href="/mentions-legales">Mentions légales</a><a href="/cgu">Conditions d'utilisation</a><a href="/confidentialite">Confidentialité</a></footer>
+    <div class="hero-overlay hero-message pop d1">
+      <span class="meta-tag">Fidia · lundi 10:02</span>
+      <p class="bubble">Sarah, ça fait 5 semaines depuis ton remplissage. Je te garde jeudi 18 h ?</p>
+    </div>
+    <p class="hero-overlay hero-reply bubble reply pop d2">Oui !!</p>
+    <p class="hero-overlay hero-result result pop d3">
+      <span class="check" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#14161A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span>
+      <span>Sarah est revenue jeudi · <span class="amount">+45 €</span></span>
+    </p>
   </div>
 
-  <script src="/assets/api.js"></script>
-  <script src="/assets/connexion.js"></script>
+  <div class="hero-band">
+    <div>
+      <h1>Vos clientes <span>reviennent.</span></h1>
+      <p>Fidia leur écrit au bon moment par SMS. Vous, vous les accueillez.</p>
+    </div>
+    <div class="hero-band-side">
+      <div class="month-figure"><strong>1 240 €</strong><span>en un mois · simulation</span></div>
+      <a class="btn btn-teal" href="/inscription">Essayer gratuitement</a>
+    </div>
+  </div>
+</header>
+
+<main id="contenu">
+
+  <section class="mosaic" aria-label="Fidia dans votre métier">
+    <div class="mosaic-inner">
+      <div class="mosaic-row">
+        <article class="tile tile-photo tile-wide tile-tall reveal">
+          <picture>
+            <source type="image/webp" srcset="assets/img/barbier-960.webp 960w, assets/img/barbier-1920.webp 1920w" sizes="(max-width: 900px) 100vw, 60vw">
+            <img src="assets/img/barbier-1920.jpg" srcset="assets/img/barbier-960.jpg 960w, assets/img/barbier-1920.jpg 1920w" sizes="(max-width: 900px) 100vw, 60vw" width="1920" height="1440" alt="Un barbier et son client rient ensemble devant le miroir pendant la coupe" loading="lazy">
+          </picture>
+          <div class="story">
+            <p class="bubble pop s1">Karim, 5 semaines depuis ta coupe. Jeudi 18 h ?</p>
+            <p class="bubble reply pop s2">Vas-y, je prends</p>
+            <p class="result pop s3">
+              <span class="check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#14161A" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span>
+              <span>Karim est revenu · <span class="amount">+25 €</span></span>
+            </p>
+          </div>
+        </article>
+
+        <article class="tile tile-photo tile-narrow tile-tall reveal">
+          <picture>
+            <source type="image/webp" srcset="assets/img/chien-600.webp 600w, assets/img/chien-1200.webp 1200w" sizes="(max-width: 900px) 100vw, 35vw">
+            <img src="assets/img/chien-1200.jpg" srcset="assets/img/chien-600.jpg 600w, assets/img/chien-1200.jpg 1200w" sizes="(max-width: 900px) 100vw, 35vw" width="1200" height="1788" alt="Un petit chien dans un bain moussant attrape une bulle de savon avec sa patte" loading="lazy" style="object-position: center 28%">
+          </picture>
+          <div class="story">
+            <span class="meta-tag pop s1">Toiletteur · mardi 9:15</span>
+            <p class="bubble pop s1">Rocky a besoin d'un petit bain ?</p>
+            <p class="bubble reply pop s2">Oui, mercredi !</p>
+            <p class="result pop s3">
+              <span class="check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#14161A" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span>
+              <span>Rocky revient mercredi · <span class="amount">+40 €</span></span>
+            </p>
+          </div>
+        </article>
+      </div>
+
+      <div class="ticker-band">
+        <p class="visually-hidden">Pour les ongleries, barbiers, toiletteurs, garages, salles de sport, tatoueurs et opticiens : pour tous ceux qui ont des habitués.</p>
+        <p class="metiers-title" aria-hidden="true"><span class="lead">Pour les </span><span class="word">ongleries.</span></p>
+        <picture class="metiers-photo">
+          <source type="image/webp" srcset="assets/img/metiers-960.webp 960w, assets/img/metiers-1672.webp 1672w" sizes="(max-width: 1280px) 100vw, 1232px">
+          <img src="assets/img/metiers-960.jpg" srcset="assets/img/metiers-960.jpg 960w, assets/img/metiers-1672.jpg 1672w" sizes="(max-width: 1280px) 100vw, 1232px" width="1672" height="871" loading="lazy" alt="Une prothésiste ongulaire, un barbier, une toiletteuse avec un chien, un garagiste, une coach sportive, un tatoueur et une opticienne, souriants.">
+        </picture>
+      </div>
+
+      <div class="mosaic-row">
+        <article class="tile tile-stars">
+          <div class="rating-text">
+            <h2>Votre note<br><em>grimpe.</em></h2>
+            <p class="rating-note">Fidia demande un avis Google à chaque client, le lendemain de sa visite. Simulation sur 3 mois.</p>
+          </div>
+          <div class="rating-card" role="img" aria-label="Note Google qui passe de 4,1 à 4,8 étoiles, et de 31 à 96 avis en 3 mois (simulation)">
+            <span class="rating-big" data-from="4.1" data-to="4.8">4,8</span>
+            <div class="rating-side">
+              <div class="rating-stars"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.5 2.9 6 6.6.9-4.8 4.5 1.2 6.5L12 17.2l-5.9 3.2 1.2-6.5L2.5 9.4l6.6-.9z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.5 2.9 6 6.6.9-4.8 4.5 1.2 6.5L12 17.2l-5.9 3.2 1.2-6.5L2.5 9.4l6.6-.9z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.5 2.9 6 6.6.9-4.8 4.5 1.2 6.5L12 17.2l-5.9 3.2 1.2-6.5L2.5 9.4l6.6-.9z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.5 2.9 6 6.6.9-4.8 4.5 1.2 6.5L12 17.2l-5.9 3.2 1.2-6.5L2.5 9.4l6.6-.9z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.5 2.9 6 6.6.9-4.8 4.5 1.2 6.5L12 17.2l-5.9 3.2 1.2-6.5L2.5 9.4l6.6-.9z"/></svg></div>
+              <div class="rating-count"><span data-from="31" data-to="96">96</span> avis</div>
+              <div class="rating-bar"><i></i></div>
+              <span class="rating-delta">+65 avis en 3 mois</span>
+            </div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="steps" id="comment" aria-labelledby="comment-titre">
+    <h2 class="visually-hidden" id="comment-titre">Comment ça marche</h2>
+    <ol class="panels">
+      <li class="pan p0 is-open" tabindex="0">
+        <picture class="pan-photo">
+          <source type="image/webp" srcset="assets/img/etape-scan-960.webp 960w, assets/img/etape-scan-1600.webp 1600w" sizes="(max-width: 700px) 100vw, 75vw">
+          <img src="assets/img/etape-scan-960.jpg" srcset="assets/img/etape-scan-960.jpg 960w, assets/img/etape-scan-1600.jpg 1600w" sizes="(max-width: 700px) 100vw, 75vw" width="1672" height="941" loading="lazy" alt="Au comptoir de l'onglerie, une cliente scanne le QR code avec son téléphone.">
+        </picture>
+        <span class="pan-tint" aria-hidden="true"></span><span class="pan-grad" aria-hidden="true"></span>
+        <span class="pan-num" aria-hidden="true">01</span>
+        <div class="pan-ov ov-scan"><p class="result light"><span>Sarah est inscrite · <span class="amount">10 s</span></span></p></div>
+        <span class="pan-time">Jour 1 · au comptoir</span>
+        <h3 class="pan-title">Ils scannent.</h3>
+        <span class="pan-bar" aria-hidden="true"><i></i></span>
+      </li>
+      <li class="pan p1" tabindex="0">
+        <picture class="pan-photo">
+          <source type="image/webp" srcset="assets/img/etape-message-960.webp 960w, assets/img/etape-message-1600.webp 1600w" sizes="(max-width: 700px) 100vw, 75vw">
+          <img src="assets/img/etape-message-960.jpg" srcset="assets/img/etape-message-960.jpg 960w, assets/img/etape-message-1600.jpg 1600w" sizes="(max-width: 700px) 100vw, 75vw" width="1672" height="941" loading="lazy" alt="Chez elle, la cliente sourit en lisant un message sur son téléphone.">
+        </picture>
+        <span class="pan-tint" aria-hidden="true"></span><span class="pan-grad" aria-hidden="true"></span>
+        <span class="pan-num" aria-hidden="true">02</span>
+        <div class="pan-ov ov-message"><p class="bubble">Sarah, ça fait 5 semaines depuis ton remplissage. Je te garde jeudi 18 h ?</p><p class="bubble reply">Oui !!</p></div>
+        <span class="pan-time">5 semaines plus tard</span>
+        <h3 class="pan-title"><span class="teal">Fidia</span> écrit.</h3>
+        <span class="pan-bar" aria-hidden="true"><i></i></span>
+      </li>
+      <li class="pan p2" tabindex="0">
+        <picture class="pan-photo">
+          <source type="image/webp" srcset="assets/img/etape-retour-960.webp 960w, assets/img/etape-retour-1600.webp 1600w" sizes="(max-width: 700px) 100vw, 75vw">
+          <img src="assets/img/etape-retour-960.jpg" srcset="assets/img/etape-retour-960.jpg 960w, assets/img/etape-retour-1600.jpg 1600w" sizes="(max-width: 700px) 100vw, 75vw" width="1672" height="941" loading="lazy" alt="La cliente est revenue à l'onglerie et sourit pendant sa pose.">
+        </picture>
+        <span class="pan-tint" aria-hidden="true"></span><span class="pan-grad" aria-hidden="true"></span>
+        <span class="pan-num" aria-hidden="true">03</span>
+        <div class="pan-ov ov-retour"><p class="result"><span>Sarah est revenue · <span class="amount">+45 €</span></span></p></div>
+        <span class="pan-time">Jeudi · 18 h</span>
+        <h3 class="pan-title">Ils reviennent.</h3>
+        <span class="pan-bar" aria-hidden="true"><i></i></span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="pricing" id="tarif" aria-labelledby="tarif-titre">
+    <div class="pricing-inner">
+      <div class="pricing-text">
+        <h2 id="tarif-titre">Choisissez<br>votre <em>formule.</em></h2>
+        <p>Sans frais d'installation. La garantie vaut pour toutes les formules : si Fidia vous rapporte moins que son prix, le mois suivant est offert.</p>
+        <p class="pricing-hint">Touchez une carte pour la voir.</p>
+      </div>
+      <div class="fan">
+        <article class="plan plan-mensuel is-left">
+          <span class="plan-tag">Mensuel</span>
+          <div>
+            <p class="plan-price">49 €</p>
+            <p class="plan-detail">HT par mois, sans engagement.</p>
+            <a class="plan-cta" href="/inscription?formule=mensuel">Choisir le mensuel</a>
+          </div>
+          <button class="plan-pick" type="button" aria-label="Voir la formule mensuelle, 49 euros HT par mois"></button>
+        </article>
+        <article class="plan plan-annuel is-right">
+          <span class="plan-tag">Annuel · 2 mois offerts</span>
+          <div>
+            <p class="plan-price">420 €</p>
+            <p class="plan-detail">HT par an, soit 35 € par mois. 168 € économisés.</p>
+            <a class="plan-cta" href="/inscription?formule=annuel">Choisir l'annuel</a>
+          </div>
+          <button class="plan-pick" type="button" aria-label="Voir la formule annuelle, 420 euros HT par an"></button>
+        </article>
+        <article class="plan plan-lancement is-front">
+          <span class="plan-tag">Lancement · durée limitée</span>
+          <div>
+            <p class="plan-price">29 €</p>
+            <p class="plan-detail">HT par mois au lieu de 49 €, pendant l'offre de lancement.</p>
+            <a class="plan-cta" href="/inscription?formule=lancement">J'en profite</a>
+          </div>
+          <button class="plan-pick" type="button" aria-label="Voir l'offre de lancement, 29 euros HT par mois"></button>
+        </article>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <a class="wordmark" href="/">fid<span class="ia">ia</span></a>
+    <nav aria-label="Liens légaux">
+      <a href="/mentions-legales">Mentions légales</a>
+      <a href="/cgu">Conditions d'utilisation</a>
+      <a href="/confidentialite">Confidentialité</a>
+      <a href="mailto:contact@fidiapro.fr">Contact</a>
+    </nav>
+    <small>Photos et chiffres : mise en scène.</small>
+  </div>
+</footer>
 </body>
 </html>

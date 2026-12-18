@@ -18,7 +18,7 @@ def email_de(salon) -> str:
 
 def dernier_lien() -> str:
     texte = courriel.ENVOYES[-1].get_content()
-    return re.search(r"\?nouveau=([\w-]+)", texte).group(1)
+    return re.search(r"/connexion\?nouveau=([\w-]+)", texte).group(1)
 
 
 def test_le_parcours_complet():

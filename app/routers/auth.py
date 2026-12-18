@@ -124,7 +124,7 @@ def oubli(donnees: Oubli, request: Request, taches: BackgroundTasks, db: Session
     jeton = secrets.token_urlsafe(32)
     db.add(JetonMotDePasse(commerce_id=commerce.id, empreinte=empreinte(jeton), expire_le=maintenant() + DUREE_LIEN))
     db.commit()
-    lien = f"{URL_PUBLIQUE or str(request.base_url).rstrip('/')}/?nouveau={jeton}"
+    lien = f"{URL_PUBLIQUE or str(request.base_url).rstrip('/')}/connexion?nouveau={jeton}"
     taches.add_task(envoyer_lien, commerce.email, commerce.nom, lien)
     return reponse
 
