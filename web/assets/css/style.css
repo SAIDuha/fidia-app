@@ -743,3 +743,10 @@ a { color: inherit; }
 }
 @media (max-width: 760px) { .hx-photo { object-position: center 40%; } }
 @media (max-width: 760px) { .hx-centre { padding-bottom: 5vh; } .hx-sous { margin: 18px 0 26px; } }
+/* Téléphone : la photo passe sous la barre d'heure et sous la barre de Safari, sans bande sombre. */
+@media (max-width: 760px) {
+  .hx { height: 100vh; height: 100lvh; }
+  .hx-nav { margin-top: calc(10px + env(safe-area-inset-top)); }
+  .hx-centre { padding-bottom: calc(100lvh - 100svh + 4vh + env(safe-area-inset-bottom)); }
+}
+@supports not (height: 100lvh) { @media (max-width: 760px) { .hx-centre { padding-bottom: 12vh; } } }
