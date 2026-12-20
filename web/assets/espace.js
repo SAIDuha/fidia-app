@@ -346,6 +346,69 @@
     return t;
   }
 
+  // Le cadran du rythme : un tour = le temps entre sa dernière visite et le SMS.
+  // Le noir avance chaque jour ; au point orange, s'il n'est pas revenu, Fidia lui écrit.
+  function cadranRythme(c, retard) {
+    var bloc = el('div', 'cs-rythme');
+    var texte = el('div', 'cs-rythme-txt');
+    if (!c.derniere_visite) {
+      texte.append(el('b', '', 'Son rythme'), el('p', '', "Pas encore de visite. Fidia apprend le rythme d'un client à partir de 3 visites."));
+      bloc.classList.add('vide');
+      bloc.appendChild(texte);
+      return bloc;
+    }
+    var depuis = Math.max(0, -ecartJours(c.derniere_visite));
+    var total = c.prochain_sms ? Math.max(1, Math.round((dateDe(c.prochain_sms) - dateDe(c.derniere_visite)) / 86400000)) : 0;
+    var SVG = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(SVG, 'svg');
+    svg.setAttribute('viewBox', '0 0 120 120');
+    svg.setAttribute('aria-hidden', 'true');
+    var R = 50, TOUR = 2 * Math.PI * R;
+    function cercle(couleur, part) {
+      var k = document.createElementNS(SVG, 'circle');
+      k.setAttribute('cx', '60'); k.setAttribute('cy', '60'); k.setAttribute('r', String(R));
+      k.setAttribute('fill', 'none'); k.setAttribute('stroke', couleur); k.setAttribute('stroke-width', '10');
+      if (part !== undefined) {
+        k.setAttribute('stroke-linecap', 'round');
+        k.setAttribute('stroke-dasharray', String(TOUR));
+        k.setAttribute('stroke-dashoffset', String(TOUR * (1 - part)));
+        k.setAttribute('transform', 'rotate(-90 60 60)');
+      }
+      return k;
+    }
+    svg.appendChild(cercle('#E6E2D8'));
+    if (total) {
+      var part = Math.min(1, depuis / total);
+      if (part > 0) svg.appendChild(cercle(retard ? '#E5482B' : '#14161A', part));
+      var point = document.createElementNS(SVG, 'circle');
+      point.setAttribute('cx', '60'); point.setAttribute('cy', '10'); point.setAttribute('r', '7');
+      point.setAttribute('fill', '#E5482B'); point.setAttribute('stroke', '#FFFFFF'); point.setAttribute('stroke-width', '3');
+      svg.appendChild(point);
+    }
+    var cadran = el('div', 'cs-cadran');
+    var centre = el('div', 'cs-cadran-c');
+    centre.append(el('b', '', String(depuis)), el('span', '', depuis > 1 ? 'jours' : 'jour'));
+    cadran.append(svg, centre);
+
+    var titre, detail;
+    if (c.rythme) {
+      titre = 'Revient tous les ' + c.rythme + ' jours';
+      detail = 'Appris sur ses visites. ';
+    } else {
+      titre = 'On apprend son rythme';
+      detail = 'Encore ' + c.visites_pour_apprendre + ' visite' + (c.visites_pour_apprendre > 1 ? 's' : '') + ' pour le connaître. ';
+    }
+    if (c.prochain_sms) {
+      detail += retard ? 'Le SMS est en retard de ' + (-ecartJours(c.prochain_sms)) + ' j.'
+        : 'SMS le ' + dateCourteFr(c.prochain_sms) + " s'il n'est pas revenu" + (c.rythme ? '.' : ', selon la prestation.');
+    } else {
+      detail += finPhrase(c.sans_sms || 'Pas de SMS prévu');
+    }
+    texte.append(el('b', '', titre), el('p', '', detail));
+    bloc.append(cadran, texte);
+    return bloc;
+  }
+
   function dessinerFiche(conteneur, c, grande, quandChange) {
     conteneur.textContent = '';
     var haut = el('div', 'cs-f-haut');
@@ -387,11 +450,9 @@
     tuiles.append(
       tuile('Visites', String(c.visites)),
       tuile('Cartes gagnées', String(c.cartes_gagnees), c.cartes_gagnees ? 'vert' : ''),
-      tuile('Prochain SMS', c.prochain_sms ? quandSms(c) : 'aucun', retard ? 'alerte' : ''),
-      tuile('Dernière visite', c.derniere_visite ? ilYa(c.derniere_visite) : 'aucune'),
-      tuile('Habituellement', c.habituelle || '—'),
       tuile('SMS', c.accord_sms ? 'Acceptés' : c.stop ? 'STOP' : c.origine !== 'affiche' ? 'Pas encore' : "Pas d'accord", c.accord_sms ? 'vert' : '')
     );
+    tuiles.appendChild(cadranRythme(c, retard));
 
     var historique = el('div', 'cs-hist');
     var tete = el('div', 'cs-hist-tete');
@@ -3283,6 +3344,254 @@
       bouton.disabled = false;
     }
   });
+
+  // ---------- Mon commerce : Infos | Fermetures ----------
+  // Un calendrier : on touche un jour (ou on glisse) pour choisir des jours, puis on enregistre.
+  // Ces jours-là, aucun SMS ne part : ils attendent la réouverture.
+
+  var FE = { d: null, mois: null, debut: null, fin: null, glisse: false, choisie: null, apercu: null };
+  var MOIS_LONGS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+  var JOURS_LETTRES = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+  var JOURS_NOMS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
+
+  function isoDe(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function dateLongue(iso) { var d = dateDe(iso); return d.getDate() + (d.getDate() === 1 ? 'er' : '') + ' ' + MOIS_LONGS[d.getMonth()]; }
+  function jourSemaine(iso) { return (dateDe(iso).getDay() + 6) % 7; } // 0 = lundi
+  function periodeTexte(a, b) {
+    if (a === b) return 'Le ' + dateLongue(a);
+    var da = dateDe(a), db = dateDe(b);
+    if (da.getMonth() === db.getMonth() && da.getFullYear() === db.getFullYear()) {
+      return 'Du ' + da.getDate() + (da.getDate() === 1 ? 'er' : '') + ' au ' + dateLongue(b);
+    }
+    return 'Du ' + dateLongue(a) + ' au ' + dateLongue(b);
+  }
+
+  function basculerCommerce(fermetures) {
+    document.getElementById('cm-voir-infos').classList.toggle('on', !fermetures);
+    document.getElementById('cm-voir-fermetures').classList.toggle('on', fermetures);
+    document.getElementById('form-commerce').hidden = fermetures;
+    document.getElementById('cm-fermetures').hidden = !fermetures;
+    document.getElementById('vue-commerce').classList.toggle('cm-large', fermetures);
+    document.getElementById('cm-titre').innerHTML = fermetures ? 'Vos <em>fermetures.</em>' : 'Votre <em>commerce.</em>';
+    document.getElementById('cm-intro').textContent = fermetures
+      ? 'Touchez un jour pour le fermer, ou glissez pour en fermer plusieurs. Ces jours-là, aucun SMS ne part.'
+      : 'Ces informations apparaissent dans les messages envoyés à vos clients.';
+    if (fermetures) chargerFermetures();
+  }
+  document.getElementById('cm-voir-infos').addEventListener('click', function () { basculerCommerce(false); });
+  document.getElementById('cm-voir-fermetures').addEventListener('click', function () { basculerCommerce(true); });
+
+  async function chargerFermetures() {
+    try {
+      FE.d = await Fidia.api('/api/fermetures');
+      if (!aujourdhui) aujourdhui = FE.d.aujourdhui;
+      if (!FE.mois) { var t = dateDe(aujourdhui); FE.mois = new Date(t.getFullYear(), t.getMonth(), 1); }
+      dessinerFermetures();
+    } catch (err) { if (!sortirSiDeconnecte(err)) Fidia.toast(err.message); }
+  }
+
+  function fermetureDu(iso) {
+    return FE.d.fermetures.find(function (f) { return f.debut <= iso && iso <= f.fin; }) || null;
+  }
+  function raye(iso) {
+    var j = jourSemaine(iso);
+    return j === 6 || FE.d.jours_fermes.indexOf(j) !== -1 || !!FE.d.feries[iso];
+  }
+  function dansChoix(iso) {
+    if (!FE.debut) return false;
+    var a = FE.debut, b = FE.fin || FE.debut;
+    if (a > b) { var x = a; a = b; b = x; }
+    return a <= iso && iso <= b;
+  }
+
+  function dessinerFermetures() {
+    var m = FE.mois;
+    document.getElementById('fe-mois').textContent = MOIS_LONGS[m.getMonth()].replace(/^./, function (c) { return c.toUpperCase(); }) + ' ' + m.getFullYear();
+    var t = dateDe(aujourdhui);
+    document.getElementById('fe-avant').disabled = m.getFullYear() === t.getFullYear() && m.getMonth() === t.getMonth();
+    var grille = document.getElementById('fe-grille');
+    grille.textContent = '';
+    JOURS_LETTRES.forEach(function (l) { grille.appendChild(el('span', 'fe-l', l)); });
+    var decalage = (m.getDay() + 6) % 7;
+    for (var i = 0; i < decalage; i++) grille.appendChild(el('span'));
+    var nb = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate();
+    for (var d = 1; d <= nb; d++) {
+      var iso = isoDe(new Date(m.getFullYear(), m.getMonth(), d));
+      var b = el('button', 'fe-j', String(d));
+      b.type = 'button';
+      b.dataset.iso = iso;
+      var f = fermetureDu(iso);
+      if (iso < aujourdhui) b.classList.add('passe');
+      if (iso === aujourdhui) b.classList.add('auj');
+      if (f) {
+        b.classList.add('ferme');
+        if (iso === f.debut || jourSemaine(iso) === 0) b.classList.add('deb');
+        if (iso === f.fin || jourSemaine(iso) === 6) b.classList.add('fin');
+      } else if (raye(iso)) b.classList.add('raye');
+      if (dansChoix(iso)) b.classList.add('choix');
+      if (FE.choisie && f && f.id === FE.choisie.id) b.classList.add('vue');
+      var titre = FE.d.feries[iso] || (jourSemaine(iso) === 6 ? 'Dimanche : jamais de SMS' : FE.d.jours_fermes.indexOf(jourSemaine(iso)) !== -1 ? 'Fermé chaque ' + JOURS_NOMS[jourSemaine(iso)] : '');
+      if (f) titre = (f.motif || 'Fermé') + ' · ' + periodeTexte(f.debut, f.fin);
+      if (titre) b.title = titre;
+      grille.appendChild(b);
+    }
+    dessinerCote();
+  }
+
+  // Choisir des jours : appuyer, glisser, relâcher. Un simple toucher choisit un jour, un 2e toucher étend.
+  var grilleFe = document.getElementById('fe-grille');
+  grilleFe.addEventListener('pointerdown', function (e) {
+    var b = e.target.closest('.fe-j');
+    if (!b || b.classList.contains('passe')) return;
+    var f = fermetureDu(b.dataset.iso);
+    if (f) { FE.choisie = f; FE.debut = FE.fin = null; FE.apercu = null; dessinerFermetures(); return; }
+    FE.choisie = null;
+    if (FE.debut && !FE.glisse && FE.fin === FE.debut && b.dataset.iso !== FE.debut) {
+      FE.fin = b.dataset.iso;          // 2e toucher : on étend jusqu'à ce jour
+    } else {
+      FE.debut = FE.fin = b.dataset.iso;
+      FE.glisse = true;
+      grilleFe.setPointerCapture && grilleFe.setPointerCapture(e.pointerId);
+    }
+    dessinerFermetures();
+  });
+  grilleFe.addEventListener('pointermove', function (e) {
+    if (!FE.glisse) return;
+    var b = document.elementFromPoint(e.clientX, e.clientY);
+    b = b && b.closest ? b.closest('.fe-j') : null;
+    if (!b || b.classList.contains('passe') || b.dataset.iso === FE.fin) return;
+    FE.fin = b.dataset.iso;
+    dessinerFermetures();
+  });
+  function finGlisse() {
+    if (!FE.glisse) return;
+    FE.glisse = false;
+    if (FE.debut) chargerApercu();
+  }
+  grilleFe.addEventListener('pointerup', finGlisse);
+  grilleFe.addEventListener('pointercancel', finGlisse);
+
+  async function chargerApercu() {
+    var a = FE.debut, b = FE.fin || FE.debut;
+    if (a > b) { var x = a; a = b; b = x; }
+    FE.apercu = null;
+    dessinerCote();
+    try {
+      var r = await Fidia.api('/api/fermetures/apercu?debut=' + a + '&fin=' + b);
+      if (FE.debut) { FE.apercu = r; dessinerCote(); }
+    } catch (err) { if (!sortirSiDeconnecte(err)) Fidia.toast(err.message); }
+  }
+
+  function dessinerCote() {
+    var cote = document.getElementById('fe-cote');
+    cote.textContent = '';
+    var haut = el('div', 'fe-haut');
+    if (FE.debut) {
+      var a = FE.debut, b = FE.fin || FE.debut;
+      if (a > b) { var x = a; a = b; b = x; }
+      var n = Math.round((dateDe(b) - dateDe(a)) / 86400000) + 1;
+      haut.append(el('h3', '', periodeTexte(a, b)), el('p', 'fe-mut', 'Fidia ne relancera personne pendant ' + (n > 1 ? 'ces ' + n + ' jours.' : 'ce jour.')));
+      var note = el('p', 'fe-note');
+      if (!FE.apercu) note.textContent = '…';
+      else if (FE.apercu.sms) {
+        note.append(el('b', '', FE.apercu.sms + ' SMS'), ' prévu' + (FE.apercu.sms > 1 ? 's' : '') + ' pendant ces jours partir' + (FE.apercu.sms > 1 ? 'ont' : 'a') + ' le ', el('b', '', JOURS_NOMS[jourSemaine(FE.apercu.reouverture)] + ' ' + dateLongue(FE.apercu.reouverture)), '.');
+      } else {
+        note.append('Aucun SMS prévu ces jours-là. Réouverture le ', el('b', '', JOURS_NOMS[jourSemaine(FE.apercu.reouverture)] + ' ' + dateLongue(FE.apercu.reouverture)), '.');
+      }
+      var champ = el('label', 'fe-champ');
+      var motif = el('input', 'input');
+      motif.maxLength = 80;
+      motif.placeholder = 'Vacances, formation…';
+      champ.append(el('span', '', 'Motif (pour vous)'), motif);
+      var actions = el('div', 'fe-actions');
+      var ok = el('button', 'bouton', 'Fermer ces jours');
+      var annuler = el('button', 'cs-mini', 'Annuler');
+      ok.type = annuler.type = 'button';
+      ok.addEventListener('click', async function () {
+        ok.disabled = true;
+        try {
+          FE.d = await Fidia.api('/api/fermetures', { method: 'POST', body: { debut: a, fin: b, motif: motif.value } });
+          FE.debut = FE.fin = null; FE.apercu = null;
+          dessinerFermetures();
+          Fidia.toast('Jours fermés enregistrés');
+        } catch (err) { ok.disabled = false; if (!sortirSiDeconnecte(err)) Fidia.toast(err.message); }
+      });
+      annuler.addEventListener('click', function () { FE.debut = FE.fin = null; FE.apercu = null; dessinerFermetures(); });
+      actions.append(ok, annuler);
+      haut.append(note, champ, actions);
+    } else if (FE.choisie) {
+      var f = FE.choisie;
+      haut.append(el('h3', '', periodeTexte(f.debut, f.fin)), el('p', 'fe-mut', f.motif || 'Fermé'));
+      var n2 = el('p', 'fe-note');
+      n2.append('Les SMS prévus pendant ces jours partiront le ', el('b', '', JOURS_NOMS[jourSemaine(f.reouverture)] + ' ' + dateLongue(f.reouverture)), '.');
+      var act = el('div', 'fe-actions');
+      var rouvrir = el('button', 'cs-mini', 'Rouvrir ces jours');
+      var retour = el('button', 'cs-mini', 'Fermer');
+      rouvrir.type = retour.type = 'button';
+      rouvrir.addEventListener('click', async function () {
+        rouvrir.disabled = true;
+        try {
+          FE.d = await Fidia.api('/api/fermetures/' + f.id, { method: 'DELETE' });
+          FE.choisie = null;
+          dessinerFermetures();
+          Fidia.toast('Jours rouverts');
+        } catch (err) { rouvrir.disabled = false; if (!sortirSiDeconnecte(err)) Fidia.toast(err.message); }
+      });
+      retour.addEventListener('click', function () { FE.choisie = null; dessinerFermetures(); });
+      act.append(rouvrir, retour);
+      haut.append(n2, act);
+    } else {
+      haut.append(el('h3', '', 'À venir'));
+      if (!FE.d.fermetures.length) haut.appendChild(el('p', 'fe-mut', 'Aucune fermeture prévue. Touchez des jours dans le calendrier pour en ajouter.'));
+      var liste = el('div', 'fe-liste');
+      FE.d.fermetures.slice(0, 4).forEach(function (f) {
+        var l = el('button', 'fe-ligne');
+        l.type = 'button';
+        l.append(el('b', '', periodeTexte(f.debut, f.fin)), el('small', '', f.motif || 'Fermé'));
+        l.addEventListener('click', function () {
+          FE.choisie = f;
+          var d = dateDe(f.debut);
+          FE.mois = new Date(d.getFullYear(), d.getMonth(), 1);
+          dessinerFermetures();
+        });
+        liste.appendChild(l);
+      });
+      if (FE.d.fermetures.length > 4) liste.appendChild(el('p', 'fe-mut', 'et ' + (FE.d.fermetures.length - 4) + ' autre' + (FE.d.fermetures.length > 5 ? 's' : '') + ' plus tard'));
+      haut.appendChild(liste);
+    }
+    cote.appendChild(haut);
+
+    // Les jours fermés chaque semaine.
+    var bas = el('div', 'fe-semaine');
+    bas.appendChild(el('h4', '', 'Fermé chaque semaine'));
+    var rangee = el('div', 'fe-jours');
+    JOURS_LETTRES.forEach(function (l, j) {
+      var b = el('button', 'fe-js' + (j === 6 || FE.d.jours_fermes.indexOf(j) !== -1 ? ' off' : ''), l);
+      b.type = 'button';
+      b.title = j === 6 ? 'Le dimanche, jamais de SMS' : (FE.d.jours_fermes.indexOf(j) !== -1 ? 'Rouvrir le ' : 'Fermer le ') + JOURS_NOMS[j];
+      b.setAttribute('aria-pressed', String(j === 6 || FE.d.jours_fermes.indexOf(j) !== -1));
+      if (j === 6) b.disabled = true;
+      else b.addEventListener('click', async function () {
+        var jours = FE.d.jours_fermes.slice();
+        var k = jours.indexOf(j);
+        if (k === -1) jours.push(j); else jours.splice(k, 1);
+        try {
+          FE.d = await Fidia.api('/api/fermetures/semaine', { method: 'PUT', body: { jours: jours } });
+          dessinerFermetures();
+        } catch (err) { if (!sortirSiDeconnecte(err)) Fidia.toast(err.message); }
+      });
+      rangee.appendChild(b);
+    });
+    bas.appendChild(rangee);
+    var fermes = FE.d.jours_fermes.map(function (j) { return JOURS_NOMS[j]; });
+    bas.appendChild(el('p', 'fe-mut', fermes.length
+      ? 'Fermé le ' + fermes.join(' et le ') + ' et le dimanche : les SMS de ces jours partent le jour ouvert suivant.'
+      : 'Le dimanche, Fidia n\u2019envoie jamais de SMS.'));
+    cote.appendChild(bas);
+  }
+
+  document.getElementById('fe-avant').addEventListener('click', function () { FE.mois = new Date(FE.mois.getFullYear(), FE.mois.getMonth() - 1, 1); dessinerFermetures(); });
+  document.getElementById('fe-apres').addEventListener('click', function () { FE.mois = new Date(FE.mois.getFullYear(), FE.mois.getMonth() + 1, 1); dessinerFermetures(); });
 
   document.getElementById('sortir').addEventListener('click', async function () {
     try { await Fidia.api('/api/auth/deconnexion', { method: 'POST' }); } catch (e) { /* on sort quand même */ }

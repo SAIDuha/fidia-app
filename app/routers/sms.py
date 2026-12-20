@@ -120,7 +120,7 @@ def semaine(
         jours.append({
             "date": jour.isoformat(),
             "moment": "passe" if jour < aujourd_hui else "aujourdhui" if jour == aujourd_hui else "futur",
-            "ferie": moteur.ferie(jour),
+            "ferie": moteur.raison_sans_sms(commerce, jour),
             "partis": sum(1 for x in sms if x["statut"] in ("simule", "envoye")),
             "prevus": sum(1 for x in sms if x["statut"] == "prevu"),
             "sms": sms,

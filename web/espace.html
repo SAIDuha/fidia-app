@@ -217,8 +217,27 @@
     <!-- Mon commerce -->
     <main class="cpt-vue" id="vue-commerce" role="tabpanel" aria-labelledby="tab-commerce" hidden>
       <div class="cpt-page-vue">
-        <h1 class="display">Votre <em>commerce.</em></h1>
-        <p class="intro">Ces informations apparaissent dans les messages envoyés à vos clients.</p>
+        <div class="cm-tete">
+          <div>
+            <h1 class="display" id="cm-titre">Votre <em>commerce.</em></h1>
+            <p class="intro" id="cm-intro">Ces informations apparaissent dans les messages envoyés à vos clients.</p>
+          </div>
+          <div class="ms-bascule" role="group" aria-label="Que voir">
+            <button type="button" id="cm-voir-infos" class="on">Infos</button>
+            <button type="button" id="cm-voir-fermetures">Fermetures</button>
+          </div>
+        </div>
+        <div class="fe" id="cm-fermetures" hidden>
+          <div class="fe-cal">
+            <div class="fe-cal-tete">
+              <b id="fe-mois"></b>
+              <div><button type="button" class="cs-mini" id="fe-avant">Précédent</button> <button type="button" class="cs-mini" id="fe-apres">Suivant</button></div>
+            </div>
+            <div class="fe-grille" id="fe-grille"></div>
+            <div class="fe-legende"><span><i class="l-ferme"></i>Fermé (vacances)</span><span><i class="l-raye"></i>Fermé chaque semaine, dimanche ou férié</span><span><i class="l-choix"></i>Votre choix</span></div>
+          </div>
+          <div class="fe-cote" id="fe-cote"></div>
+        </div>
         <form class="carte" id="form-commerce" style="background:#FFFFFF;border:1.5px solid var(--border)" novalidate>
           <p class="erreur" id="erreur-commerce" role="alert"></p>
           <div class="grille-2">

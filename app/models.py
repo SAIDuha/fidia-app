@@ -1,8 +1,8 @@
 """Tables de la base de données."""
 import secrets
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, LargeBinary, String, UniqueConstraint
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, LargeBinary, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
@@ -53,11 +53,17 @@ class Commerce(Base):
     # SMS : heure à partir de laquelle la tournée du jour peut envoyer (heure de Paris).
     sms_heure: Mapped[int] = mapped_column(Integer, default=10)
     page_prestations: Mapped[str] = mapped_column(String(2000), default="")
+    # Jours fermés chaque semaine (0 = lundi … 5 = samedi), séparés par des virgules. Ex. « 0 » : fermé le lundi.
+    jours_fermes: Mapped[str] = mapped_column(String(20), default="")
 
     prestations: Mapped[list["Prestation"]] = relationship(
         back_populates="commerce",
         cascade="all, delete-orphan",
         order_by="Prestation.id",
+    )
+    fermetures: Mapped[list["Fermeture"]] = relationship(
+        cascade="all, delete-orphan",
+        order_by="Fermeture.debut",
     )
 
 
@@ -234,4 +240,17 @@ class JetonMotDePasse(Base):
     empreinte: Mapped[str] = mapped_column(String(64), unique=True, index=True)
     expire_le: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     utilise_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, default=None)
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)
+
+
+class Fermeture(Base):
+    """Des jours de fermeture (vacances, formation…) : aucun SMS ne part, ils attendent la réouverture."""
+
+    __tablename__ = "fermetures"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    commerce_id: Mapped[int] = mapped_column(ForeignKey("commerces.id", ondelete="CASCADE"), index=True)
+    debut: Mapped[date] = mapped_column(Date)
+    fin: Mapped[date] = mapped_column(Date)
+    motif: Mapped[str] = mapped_column(String(80), default="")
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)

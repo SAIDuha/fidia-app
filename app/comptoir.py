@@ -250,8 +250,8 @@ def tableau(commerce: Commerce, db: Session, periode: str = "mois", moment: date
     for i in range(1, 8):
         jour = aujourd_hui + timedelta(days=i)
         liste = prevus.get(jour, [])
-        semaine.append({"date": jour.isoformat(), "jour": JOURS_COURTS[jour.weekday()], "ferme": moteur.jour_sans_sms(jour),
-                        "ferie": moteur.ferie(jour),
+        semaine.append({"date": jour.isoformat(), "jour": JOURS_COURTS[jour.weekday()], "ferme": moteur.ferme_ce_jour(commerce, jour),
+                        "ferie": moteur.raison_sans_sms(commerce, jour),
                         "prenoms": [x["prenom"] for x in liste]})
 
     # Les SMS du mois.

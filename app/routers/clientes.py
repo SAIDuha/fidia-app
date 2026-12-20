@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from ..carte import a_une_recompense, nombre_tampons, nouveau_code_recompense, tampons_sur_carte
 from ..db import get_db
 from ..models import Client, Commerce, ImportClientes, Reponse, Visite, maintenant
+from ..rythme import VISITES_MINIMUM, delai_relance, rythme_appris
 from ..security import commerce_connecte
 from .client import PARIS, deja_venu_aujourd_hui, nombre_visites
 
@@ -68,6 +69,13 @@ def lignes(commerce: Commerce, db: Session, client_id: int | None = None) -> lis
         requete = requete.where(Client.id == client_id)
     rythmes = {p.id: p.rythme_jours for p in commerce.prestations}
     n_carte = nombre_tampons(commerce)
+    # Les jours de visite de chaque client, pour apprendre son rythme.
+    jours_visite: dict[int, list[date]] = {}
+    requete_jours = select(Visite.client_id, Visite.le).where(Visite.commerce_id == commerce.id)
+    if client_id is not None:
+        requete_jours = requete_jours.where(Visite.client_id == client_id)
+    for cid, le in db.execute(requete_jours):
+        jours_visite.setdefault(cid, []).append(en_paris(le).date())
     vus: set[int] = set()
     resultat = []
     for client, nb, derniere in db.execute(requete):
@@ -76,6 +84,8 @@ def lignes(commerce: Commerce, db: Session, client_id: int | None = None) -> lis
         vus.add(client.id)
         nb = nb or 0
         prochain, raison = None, ""
+        rythme_prestation = rythmes.get(derniere.prestation_id or -1, 0) if derniere is not None else 0
+        rythme_client = rythme_appris(jours_visite.get(client.id, []), rythme_prestation)
         if client.stop:
             raison = "A répondu STOP"
         elif not client.accord_sms:
@@ -83,9 +93,9 @@ def lignes(commerce: Commerce, db: Session, client_id: int | None = None) -> lis
         elif derniere is None:
             raison = "Aucune visite"
         else:
-            rythme = rythmes.get(derniere.prestation_id or -1, 0)
-            if rythme:
-                prochain = en_paris(derniere.le).date() + timedelta(days=rythme)
+            delai = delai_relance(rythme_client, rythme_prestation)
+            if delai:
+                prochain = en_paris(derniere.le).date() + timedelta(days=delai)
             else:
                 raison = "Prestation sans relance"
         resultat.append({
@@ -101,6 +111,10 @@ def lignes(commerce: Commerce, db: Session, client_id: int | None = None) -> lis
             "derniere_visite": en_paris(derniere.le).date().isoformat() if derniere else None,
             "derniere_prestation": (derniere.prestation_nom or "Autre") if derniere else "",
             "prochain_sms": prochain.isoformat() if prochain else None,
+            # Son rythme : appris (3 jours de visite ou plus) ou, en attendant, celui de la prestation.
+            "rythme": rythme_client,
+            "rythme_prestation": rythme_prestation,
+            "visites_pour_apprendre": max(0, VISITES_MINIMUM - len(set(jours_visite.get(client.id, [])))),
             "sans_sms": raison,
             "stop": client.stop,
             "accord": bool(client.accord_sms and not client.stop),

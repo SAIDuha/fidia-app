@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session
 from . import config
 from .config import SMS_MODE, SMS_QUOTA_MOIS, URL_PUBLIQUE
 from .feries import ferie, jour_sans_sms  # noqa: F401  (ferie : utilisé par les écrans)
+from .feries import feries as feries_de  # noqa: F401  (calendrier des fermetures)
 from .models import Client, Commerce, Sms, maintenant
 
 PARIS = ZoneInfo("Europe/Paris")
@@ -108,10 +109,33 @@ def heure_paris(moment: datetime) -> datetime:
     return moment.astimezone(PARIS)
 
 
+def jours_fermes(commerce: Commerce) -> set[int]:
+    return {int(x) for x in (commerce.jours_fermes or "").split(",") if x.strip().isdigit()}
+
+
+def raison_sans_sms(commerce: Commerce, jour: date) -> str | None:
+    """Pourquoi rien ne part ce jour-là (None : on peut envoyer). Dimanche, jour férié, ou commerce fermé."""
+    nom_ferie = ferie(jour)
+    if nom_ferie:
+        return nom_ferie
+    if jour.weekday() == 6:
+        return "Dimanche"
+    if jour.weekday() in jours_fermes(commerce):
+        return "Fermé"
+    for f in commerce.fermetures:
+        if f.debut <= jour <= f.fin:
+            return "Fermé"
+    return None
+
+
+def ferme_ce_jour(commerce: Commerce, jour: date) -> bool:
+    return raison_sans_sms(commerce, jour) is not None
+
+
 def peut_envoyer(commerce: Commerce, moment: datetime) -> bool:
-    """Du lundi au samedi, hors jours fériés, entre l'heure du commerçant et 20 h (heure de Paris)."""
+    """Hors dimanches, jours fériés et fermetures du commerce, entre l'heure du commerçant et 20 h (Paris)."""
     ici = heure_paris(moment)
-    return not jour_sans_sms(ici.date()) and (commerce.sms_heure or 10) <= ici.hour < HEURE_FIN
+    return not ferme_ce_jour(commerce, ici.date()) and (commerce.sms_heure or 10) <= ici.hour < HEURE_FIN
 
 
 UTC = ZoneInfo("UTC")
@@ -266,11 +290,11 @@ def prevus_aujourd_hui(commerce: Commerce, db: Session, moment: datetime | None 
 def prochaine_tournee(commerce: Commerce, moment: datetime | None = None) -> datetime:
     """Le prochain moment où des SMS peuvent partir pour ce commerce."""
     ici = heure_paris(moment or maintenant())
-    for decalage in range(0, 10):
+    for decalage in range(0, 400):  # assez pour passer de longues vacances
         jour = ici.date() + timedelta(days=decalage)
         debut = datetime.combine(jour, time(commerce.sms_heure or 10), PARIS)
         fin = datetime.combine(jour, time(HEURE_FIN), PARIS)
-        if jour_sans_sms(jour):
+        if ferme_ce_jour(commerce, jour):
             continue
         if ici < fin:
             return max(debut, ici)
@@ -281,7 +305,9 @@ def jour_d_envoi(prevu: date | None, commerce: Commerce, moment: datetime | None
     """Le jour où un SMS prévu partira vraiment : pas avant la prochaine tournée, jamais un dimanche ni un jour férié."""
     premier = prochaine_tournee(commerce, moment).date()
     jour = max(prevu or premier, premier)
-    while jour_sans_sms(jour):
+    for _ in range(400):
+        if not ferme_ce_jour(commerce, jour):
+            break
         jour += timedelta(days=1)
     return jour
 
