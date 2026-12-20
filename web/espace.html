@@ -33,10 +33,11 @@
       </a>
       <nav class="cpt-onglets" role="tablist" aria-label="Mon espace">
         <button role="tab" id="tab-comptoir" aria-controls="vue-comptoir" aria-selected="true">Comptoir</button>
+        <button role="tab" id="tab-agenda" aria-controls="vue-agenda" aria-selected="false" hidden>Agenda</button>
         <button role="tab" id="tab-clientes" aria-controls="vue-clientes" aria-selected="false">Clients</button>
         <button role="tab" id="tab-messages" aria-controls="vue-messages" aria-selected="false">Messages<b class="pastille-onglet" id="tab-messages-n" hidden></b></button>
-        <button role="tab" id="tab-prestations" aria-controls="vue-prestations" aria-selected="false">Prestations</button>
-        <button role="tab" id="tab-affiche" aria-controls="vue-affiche" aria-selected="false">Mon affiche</button>
+        <button role="tab" id="tab-prestations" aria-controls="vue-prestations" aria-selected="false" hidden>Prestations</button>
+        <button role="tab" id="tab-affiche" aria-controls="vue-affiche" aria-selected="false" hidden>Mon affiche</button>
         <button role="tab" id="tab-commerce" aria-controls="vue-commerce" aria-selected="false">Mon commerce</button>
       </nav>
       <div class="cpt-qui">
@@ -46,6 +47,33 @@
     </header>
 
     <!-- Comptoir : seulement les résultats et la prochaine chose à faire -->
+    <!-- Mon commerce : ses 4 parties (Infos, Prestations, Mon affiche, Fermetures) -->
+    <div class="ms-bascule cm-seg" id="cm-seg" role="group" aria-label="Mon commerce" hidden>
+      <button type="button" data-partie="infos" class="on">Infos</button>
+      <button type="button" data-partie="prestations">Prestations</button>
+      <button type="button" data-partie="affiche">Mon affiche</button>
+      <button type="button" data-partie="fermetures">Fermetures</button>
+    </div>
+
+    <!-- Agenda (si activé dans Mon commerce) -->
+    <main class="cpt-vue" id="vue-agenda" role="tabpanel" aria-labelledby="tab-agenda" hidden>
+      <div class="ag">
+        <div class="ag-tete">
+          <div>
+            <h1 class="display" id="ag-titre">Vos rendez-vous, <em>cette semaine.</em></h1>
+            <p class="ag-sous" id="ag-sous"></p>
+          </div>
+          <div class="ag-actions">
+            <button type="button" class="cs-mini" id="ag-avant">Précédente</button>
+            <button type="button" class="cs-mini" id="ag-apres">Suivante</button>
+            <button type="button" class="ag-nouveau" id="ag-nouveau">Nouveau rendez-vous</button>
+          </div>
+        </div>
+        <div class="ag-grille" id="ag-grille"></div>
+        <div class="ag-pop" id="ag-pop" role="dialog" aria-label="Rendez-vous" hidden></div>
+      </div>
+    </main>
+
     <main class="cpt-vue cpt-vue-comptoir" id="vue-comptoir" role="tabpanel" aria-labelledby="tab-comptoir">
       <div class="tb">
         <div class="tb-haut">
@@ -222,10 +250,6 @@
             <h1 class="display" id="cm-titre">Votre <em>commerce.</em></h1>
             <p class="intro" id="cm-intro">Ces informations apparaissent dans les messages envoyés à vos clients.</p>
           </div>
-          <div class="ms-bascule" role="group" aria-label="Que voir">
-            <button type="button" id="cm-voir-infos" class="on">Infos</button>
-            <button type="button" id="cm-voir-fermetures">Fermetures</button>
-          </div>
         </div>
         <div class="fe" id="cm-fermetures" hidden>
           <div class="fe-cal">
@@ -238,19 +262,38 @@
           </div>
           <div class="fe-cote" id="fe-cote"></div>
         </div>
-        <form class="carte" id="form-commerce" style="background:#FFFFFF;border:1.5px solid var(--border)" novalidate>
-          <p class="erreur" id="erreur-commerce" role="alert"></p>
-          <div class="grille-2">
-            <label class="champ"><span>Nom du commerce</span><input class="input" type="text" name="nom" maxlength="120"></label>
-            <label class="champ"><span>Métier</span><select class="input" name="metier" id="select-metier"></select></label>
-            <label class="champ"><span>Ville</span><input class="input" type="text" name="ville" maxlength="120"></label>
-            <label class="champ">
-              <span>Lien pour laisser un avis Google</span>
-              <input class="input" type="url" name="lien_avis_google" maxlength="500" placeholder="https://g.page/r/...">
-              <small>Dans votre fiche Google : « Demander des avis », puis copiez le lien.</small>
+        <form class="cm-infos" id="form-commerce" novalidate>
+          <div class="cm-carte">
+            <h3>Votre commerce</h3>
+            <p class="erreur" id="erreur-commerce" role="alert"></p>
+            <div class="grille-2">
+              <label class="champ"><span>Nom du commerce</span><input class="input" type="text" name="nom" maxlength="120"></label>
+              <label class="champ"><span>Métier</span><select class="input" name="metier" id="select-metier"></select></label>
+              <label class="champ"><span>Ville</span><input class="input" type="text" name="ville" maxlength="120"></label>
+              <div class="champ"><span>Horaires d'ouverture</span>
+                <div class="cm-heures"><select class="input" name="heure_ouverture" aria-label="Ouverture"><option value="0">0 h</option><option value="1">1 h</option><option value="2">2 h</option><option value="3">3 h</option><option value="4">4 h</option><option value="5">5 h</option><option value="6">6 h</option><option value="7">7 h</option><option value="8">8 h</option><option value="9">9 h</option><option value="10">10 h</option><option value="11">11 h</option><option value="12">12 h</option><option value="13">13 h</option><option value="14">14 h</option><option value="15">15 h</option><option value="16">16 h</option><option value="17">17 h</option><option value="18">18 h</option><option value="19">19 h</option><option value="20">20 h</option><option value="21">21 h</option><option value="22">22 h</option><option value="23">23 h</option><option value="24">24 h</option></select><span>à</span><select class="input" name="heure_fermeture" aria-label="Fermeture"><option value="0">0 h</option><option value="1">1 h</option><option value="2">2 h</option><option value="3">3 h</option><option value="4">4 h</option><option value="5">5 h</option><option value="6">6 h</option><option value="7">7 h</option><option value="8">8 h</option><option value="9">9 h</option><option value="10">10 h</option><option value="11">11 h</option><option value="12">12 h</option><option value="13">13 h</option><option value="14">14 h</option><option value="15">15 h</option><option value="16">16 h</option><option value="17">17 h</option><option value="18">18 h</option><option value="19">19 h</option><option value="20">20 h</option><option value="21">21 h</option><option value="22">22 h</option><option value="23">23 h</option><option value="24">24 h</option></select></div>
+              </div>
+              <label class="champ cm-large">
+                <span>Lien pour laisser un avis Google</span>
+                <input class="input" type="url" name="lien_avis_google" maxlength="500" placeholder="https://g.page/r/...">
+                <small>Dans votre fiche Google : « Demander des avis », puis copiez le lien. Pas de fiche Google ? Laissez vide.</small>
+              </label>
+            </div>
+            <button class="bouton teal" type="submit">Enregistrer</button>
+          </div>
+          <div class="cm-carte">
+            <h3>Ce que Fidia fait pour vous</h3>
+            <label class="cm-avis">
+              <input type="checkbox" name="agenda_actif">
+              <span class="cm-avis-txt"><b>Utiliser l'agenda Fidia</b><small>Notez vos rendez-vous dans Fidia. Un client qui a rendez-vous n'est pas relancé. Vous avez déjà Planity ou Booksy ? Laissez décoché.</small>
+                <span class="cm-places" id="cm-places">Clients en même temps <select class="input" name="places"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option></select></span>
+              </span>
+            </label>
+            <label class="cm-avis" id="cm-avis">
+              <input type="checkbox" name="avis_actif">
+              <span class="cm-avis-txt"><b>Proposer un avis Google</b><small>Sur la carte du client, à partir de sa 2e visite, jusqu'à ce qu'il ait ouvert le lien. Aucun SMS en plus.</small></span>
             </label>
           </div>
-          <button class="bouton teal" type="submit">Enregistrer</button>
         </form>
       </div>
     </main>

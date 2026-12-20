@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from ..carte import a_une_recompense, nombre_tampons, nouveau_code_recompense, tampons_sur_carte
 from ..db import get_db
-from ..models import Client, Commerce, ImportClientes, Reponse, Visite, maintenant
+from ..models import Client, Commerce, ImportClientes, RendezVous, Reponse, Visite, maintenant
 from ..rythme import VISITES_MINIMUM, delai_relance, rythme_appris
 from ..security import commerce_connecte
 from .client import PARIS, deja_venu_aujourd_hui, nombre_visites
@@ -32,6 +32,10 @@ def en_paris(moment: datetime) -> datetime:
         from datetime import timezone
         moment = moment.replace(tzinfo=timezone.utc)
     return moment.astimezone(PARIS)
+
+
+def date_courte(jour: date) -> str:
+    return f"{jour.day} {MOIS[jour.month - 1]}"
 
 
 MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août",
@@ -76,6 +80,15 @@ def lignes(commerce: Commerce, db: Session, client_id: int | None = None) -> lis
         requete_jours = requete_jours.where(Visite.client_id == client_id)
     for cid, le in db.execute(requete_jours):
         jours_visite.setdefault(cid, []).append(en_paris(le).date())
+    # Les prochains rendez-vous (agenda Fidia) : un client qui a rendez-vous n'est pas relancé.
+    prochains_rdv: dict[int, datetime] = {}
+    requete_rdv = select(RendezVous.client_id, RendezVous.debut).where(
+        RendezVous.commerce_id == commerce.id, RendezVous.venu_le.is_(None),
+        RendezVous.debut >= maintenant() - timedelta(hours=12)).order_by(RendezVous.debut.desc())
+    if client_id is not None:
+        requete_rdv = requete_rdv.where(RendezVous.client_id == client_id)
+    for cid, debut in db.execute(requete_rdv):
+        prochains_rdv[cid] = debut  # trié du plus loin au plus proche : on garde le plus proche
     vus: set[int] = set()
     resultat = []
     for client, nb, derniere in db.execute(requete):
@@ -86,8 +99,11 @@ def lignes(commerce: Commerce, db: Session, client_id: int | None = None) -> lis
         prochain, raison = None, ""
         rythme_prestation = rythmes.get(derniere.prestation_id or -1, 0) if derniere is not None else 0
         rythme_client = rythme_appris(jours_visite.get(client.id, []), rythme_prestation)
+        rdv = prochains_rdv.get(client.id)
         if client.stop:
             raison = "A répondu STOP"
+        elif rdv is not None:
+            raison = "Rendez-vous le " + date_courte(en_paris(rdv).date())
         elif not client.accord_sms:
             raison = "Pas d'accord SMS" if client.origine == "affiche" else "Pas encore d'accord SMS"
         elif derniere is None:
@@ -114,6 +130,7 @@ def lignes(commerce: Commerce, db: Session, client_id: int | None = None) -> lis
             # Son rythme : appris (3 jours de visite ou plus) ou, en attendant, celui de la prestation.
             "rythme": rythme_client,
             "rythme_prestation": rythme_prestation,
+            "rendez_vous": en_paris(rdv).strftime("%Y-%m-%dT%H:%M") if rdv is not None else None,
             "visites_pour_apprendre": max(0, VISITES_MINIMUM - len(set(jours_visite.get(client.id, [])))),
             "sans_sms": raison,
             "stop": client.stop,

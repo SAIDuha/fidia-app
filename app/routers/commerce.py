@@ -21,6 +21,11 @@ def en_sortie(commerce: Commerce) -> CommerceSortie:
         metier_libelle=METIERS.get(commerce.metier, commerce.metier),
         ville=commerce.ville,
         lien_avis_google=commerce.lien_avis_google,
+        avis_actif=bool(commerce.avis_actif),
+        agenda_actif=bool(commerce.agenda_actif),
+        heure_ouverture=commerce.heure_ouverture or 9,
+        heure_fermeture=commerce.heure_fermeture or 19,
+        places=commerce.places or 1,
         prestations=[
             PrestationSortie(
                 id=p.id, nom=p.nom, prix_centimes=p.prix_centimes,
@@ -60,6 +65,16 @@ def modifier_moi(
     commerce.metier = donnees.metier
     commerce.ville = donnees.ville
     commerce.lien_avis_google = donnees.lien_avis_google
+    commerce.avis_actif = donnees.avis_actif
+    ouverture = commerce.heure_ouverture if donnees.heure_ouverture is None else donnees.heure_ouverture
+    fermeture = commerce.heure_fermeture if donnees.heure_fermeture is None else donnees.heure_fermeture
+    if fermeture <= ouverture:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="L'heure de fermeture doit être après l'ouverture.")
+    commerce.heure_ouverture, commerce.heure_fermeture = ouverture, fermeture
+    if donnees.agenda_actif is not None:
+        commerce.agenda_actif = donnees.agenda_actif
+    if donnees.places is not None:
+        commerce.places = donnees.places
     db.commit()
     db.refresh(commerce)
     return en_sortie(commerce)

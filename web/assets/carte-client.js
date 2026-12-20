@@ -231,6 +231,35 @@
     return d.getDate() + ' ' + MOIS[d.getMonth()];
   }
 
+  // Avis Google, sous le tampon : proposé à partir de la 2e visite, tant que le client ne l'a pas ouvert.
+  // Les 5 étoiles mènent toutes à la page Google du commerce : c'est là que le client choisit sa note.
+  function blocAvis(c, r, o) {
+    var m = location.pathname.match(/^\/c\/([^/]+)/);
+    if (!r.proposer_avis || o.apercu || !m || (r.carte_pleine && c.recompense !== false)) return null;
+    var lien = '/c/' + m[1] + '/avis';
+    var bloc = el('div', 'cl-avis');
+    var titre = el('p', 'cl-avis-titre');
+    var logo = el('img');
+    logo.src = '/assets/img/google.png';
+    logo.alt = 'Google';
+    titre.append('Notez ' + c.nom + ' sur ', logo);
+    var etoiles = el('div', 'cl-etoiles');
+    for (var i = 1; i <= 5; i++) {
+      var a = el('a');
+      a.href = lien;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      a.setAttribute('aria-label', i + ' étoile' + (i > 1 ? 's' : '') + ' : ouvrir Google');
+      a.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.2 6.6.7-5 4.5 1.4 6.6L12 17.2 6.1 20.5l1.4-6.6-5-4.5 6.6-.7z"/></svg>';
+      a.addEventListener('click', function () {
+        setTimeout(function () { bloc.classList.add('fait'); bloc.querySelector('small').textContent = 'Merci, ça aide beaucoup !'; }, 300);
+      });
+      etoiles.appendChild(a);
+    }
+    bloc.append(titre, etoiles, el('small', '', 'Une étoile ouvre Google, où vous choisissez votre note.'));
+    return bloc;
+  }
+
   // Après la visite : un coup de tampon à l'encre sur l'écran, comme sur une carte papier.
   function dessinerTampon(racine, o) {
     var c = o.commerce;
@@ -268,6 +297,8 @@
         (r.nouvelle_visite ? '' : ' · déjà enregistrée aujourd\'hui');
     }
     zone.appendChild(detail);
+    var avis = blocAvis(c, r, o);
+    if (avis) zone.appendChild(avis);
     racine.appendChild(zone);
 
     var rangee = rangeeTampons(c.tampons, r.tampons, r.nouvelle_visite, avecRecompense, c.recompense_case);

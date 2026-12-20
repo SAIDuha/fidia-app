@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from . import sms as moteur
@@ -301,6 +301,14 @@ def tableau(commerce: Commerce, db: Session, periode: str = "mois", moment: date
         },
         "semaine": semaine,
         "sms": {"utilises": utilises, "quota": SMS_QUOTA_MOIS, "projection": projection, **comptes},
+        # Avis Google : les clients qui ont ouvert le lien depuis leur carte.
+        "avis": {
+            "actif": bool(commerce.avis_actif and (commerce.lien_avis_google or "").startswith("https://")),
+            "periode": db.scalar(select(func.count(Client.id)).where(
+                Client.commerce_id == commerce.id, Client.avis_clique_le >= en_base(minuit(debut), db))) or 0,
+            "total": db.scalar(select(func.count(Client.id)).where(
+                Client.commerce_id == commerce.id, Client.avis_clique_le.is_not(None))) or 0,
+        },
         "demarrage": {
             "clients": len(clients),
             "prestations": len(commerce.prestations),

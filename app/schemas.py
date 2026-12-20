@@ -69,6 +69,12 @@ class CommerceModif(BaseModel):
     metier: str
     ville: str = Field(default="", max_length=120)
     lien_avis_google: str = Field(default="", max_length=500)
+    avis_actif: bool = True
+    # Absents = inchangés (un ancien écran qui ne les envoie pas ne remet rien à zéro).
+    agenda_actif: bool | None = None
+    heure_ouverture: int | None = Field(default=None, ge=0, le=23)
+    heure_fermeture: int | None = Field(default=None, ge=1, le=24)
+    places: int | None = Field(default=None, ge=1, le=10)
 
     @field_validator("nom", "ville")
     @classmethod
@@ -111,6 +117,11 @@ class CommerceSortie(BaseModel):
     metier_libelle: str
     ville: str
     lien_avis_google: str
+    avis_actif: bool = True
+    agenda_actif: bool = False
+    heure_ouverture: int = 9
+    heure_fermeture: int = 19
+    places: int = 1
     prestations: list[PrestationSortie]
 
 

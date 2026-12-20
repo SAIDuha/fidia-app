@@ -55,6 +55,13 @@ class Commerce(Base):
     page_prestations: Mapped[str] = mapped_column(String(2000), default="")
     # Jours fermés chaque semaine (0 = lundi … 5 = samedi), séparés par des virgules. Ex. « 0 » : fermé le lundi.
     jours_fermes: Mapped[str] = mapped_column(String(20), default="")
+    # Avis Google : proposer aux clients de laisser un avis (seulement si le lien est rempli).
+    avis_actif: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Agenda Fidia (facultatif) : horaires d'ouverture, combien de clients en même temps.
+    agenda_actif: Mapped[bool] = mapped_column(Boolean, default=False)
+    heure_ouverture: Mapped[int] = mapped_column(Integer, default=9)
+    heure_fermeture: Mapped[int] = mapped_column(Integer, default=19)
+    places: Mapped[int] = mapped_column(Integer, default=1)
 
     prestations: Mapped[list["Prestation"]] = relationship(
         back_populates="commerce",
@@ -146,6 +153,7 @@ class Client(Base):
     accueil_envoye_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, default=None)
     # Premier jour où le client a ouvert sa carte depuis le lien du message d'accueil.
     carte_ouverte_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, default=None)
+    avis_clique_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, default=None)
     # Numéro au format international : +33612345678.
     telephone: Mapped[str] = mapped_column(String(20))
     # Accord pour recevoir les SMS du commerce (jamais coché d'avance), et sa date.
@@ -254,3 +262,22 @@ class Fermeture(Base):
     fin: Mapped[date] = mapped_column(Date)
     motif: Mapped[str] = mapped_column(String(80), default="")
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)
+
+
+class RendezVous(Base):
+    """Un rendez-vous noté dans l'agenda Fidia. Tant qu'il est à venir, le client n'est pas relancé.
+    « Venu » ajoute sa visite (et son tampon) comme s'il avait scanné l'affiche."""
+
+    __tablename__ = "rendez_vous"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    commerce_id: Mapped[int] = mapped_column(ForeignKey("commerces.id", ondelete="CASCADE"), index=True)
+    client_id: Mapped[int] = mapped_column(ForeignKey("clients.id", ondelete="CASCADE"), index=True)
+    prestation_id: Mapped[int | None] = mapped_column(ForeignKey("prestations.id", ondelete="SET NULL"), nullable=True)
+    prestation_nom: Mapped[str] = mapped_column(String(120), default="")
+    debut: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    duree: Mapped[int] = mapped_column(Integer, default=60)  # minutes
+    venu_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, default=None)
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)
+
+    client: Mapped["Client"] = relationship()

@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from . import legal
 from .config import BASE_DIR, SECRET_KEY_FIXEE, SMS_TOURNEE_MINUTES, URL_PUBLIQUE
 from .db import Base, ajouter_colonnes_manquantes, engine
-from .routers import affiche, auth, client, clientes, commerce, demandes, fermetures, importer, reponses, sms
+from .routers import affiche, agenda, auth, client, clientes, commerce, demandes, fermetures, importer, reponses, sms
 
 logger = logging.getLogger("fidia")
 
@@ -145,6 +145,7 @@ app.include_router(clientes.router)
 app.include_router(importer.router)
 app.include_router(sms.router)
 app.include_router(fermetures.router)
+app.include_router(agenda.router)
 app.include_router(reponses.router)
 app.include_router(reponses.entrant)
 

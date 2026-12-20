@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from .models import Client, Reponse, Sms, Visite, maintenant
+from .models import Client, RendezVous, Reponse, Sms, Visite, maintenant
 
 DUREE_CONSERVATION = timedelta(days=3 * 365)
 
@@ -34,6 +34,7 @@ def oublier_anciens(db: Session, moment: datetime | None = None) -> int:
         sms = select(Sms.id).where(Sms.client_id.in_(lot))
         db.execute(delete(Reponse).where((Reponse.client_id.in_(lot)) | (Reponse.sms_id.in_(sms))))
         db.execute(delete(Sms).where(Sms.client_id.in_(lot)))
+        db.execute(delete(RendezVous).where(RendezVous.client_id.in_(lot)))
         db.execute(delete(Visite).where(Visite.client_id.in_(lot)))
         db.execute(delete(Client).where(Client.id.in_(lot)))
     if ids:

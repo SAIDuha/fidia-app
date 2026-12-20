@@ -7,7 +7,7 @@ from datetime import datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -98,7 +98,13 @@ def etat_client(client: Client, commerce: Commerce, db: Session) -> dict:
         "code_recompense": derniere.code_recompense if derniere else "",
         "deja_aujourdhui": deja_venu_aujourd_hui(client, db),
         "accord_sms": client.accord_sms and not client.stop,
+        # Avis Google : proposé à partir de la 2e visite, tant qu'il n'a pas ouvert le lien.
+        "proposer_avis": avis_possible(commerce) and client.avis_clique_le is None and nombre_visites(client, db) >= 2,
     }
+
+
+def avis_possible(commerce: Commerce) -> bool:
+    return bool(commerce.avis_actif and (commerce.lien_avis_google or "").startswith("https://"))
 
 
 def page_publique(commerce: Commerce) -> dict:
@@ -122,6 +128,20 @@ def page_publique(commerce: Commerce) -> dict:
 def page_scan(code: str, db: Session = Depends(get_db)) -> FileResponse:
     commerce_par_code(code, db)
     return FileResponse(BASE_DIR / "web" / "c.html", headers={"Cache-Control": "no-store"})
+
+
+@router.get("/c/{code}/avis", include_in_schema=False)
+def ouvrir_avis(code: str, request: Request, db: Session = Depends(get_db)) -> RedirectResponse:
+    """Le bouton « avis Google » : on note que le client l'a ouvert (pour ne plus le lui proposer et
+    pour le compteur du commerçant), puis on l'envoie sur la page Google du commerce."""
+    commerce = commerce_par_code(code, db)
+    if not avis_possible(commerce):
+        return RedirectResponse(f"/c/{code}", status_code=status.HTTP_303_SEE_OTHER)
+    client = client_du_cookie(request, commerce, db)
+    if client is not None and client.avis_clique_le is None:
+        client.avis_clique_le = maintenant()
+        db.commit()
+    return RedirectResponse(commerce.lien_avis_google, status_code=status.HTTP_303_SEE_OTHER)
 
 
 @router.get("/c/{code}/logo", include_in_schema=False)
