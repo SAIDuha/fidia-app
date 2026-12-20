@@ -23,6 +23,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from . import config
 from .config import SMS_MODE, SMS_QUOTA_MOIS, URL_PUBLIQUE
 from .feries import ferie, jour_sans_sms  # noqa: F401  (ferie : utilisé par les écrans)
 from .models import Client, Commerce, Sms, maintenant
@@ -82,11 +83,21 @@ def lien_carte(commerce: Commerce, client: Client) -> str:
     return f"{URL_PUBLIQUE or 'http://127.0.0.1:8000'}/c/{commerce.code_public}?j={client.jeton}"
 
 
-def texte_accueil(commerce_nom: str, prenom: str, lien: str) -> str:
+def texte_accueil(commerce_nom: str, prenom: str, lien: str | None) -> str:
+    if not lien:  # sans nom d'expéditeur validé, le SMS part du numéro court, qui n'accepte pas les liens
+        return sans_accents_rares(
+            f"Bonjour {prenom}, c'était un plaisir de vous accueillir chez {commerce_nom}. "
+            f"À très bientôt ! {MENTION_STOP}".strip()
+        )
     return sans_accents_rares(
         f"Bonjour {prenom}, c'était un plaisir de vous accueillir chez {commerce_nom}. "
         f"Votre carte de fidélité vous attend ici : {lien} {MENTION_STOP}".strip()
     )
+
+
+def accueil_sans_lien() -> bool:
+    """Vrai tant qu'on envoie pour de vrai sans nom d'expéditeur validé chez OVH (OVH_EXPEDITEUR vide)."""
+    return SMS_MODE == "ovh" and not config.OVH_EXPEDITEUR
 
 
 # ---------- Quand peut-on envoyer ----------
@@ -161,7 +172,8 @@ def accueils_a_envoyer(commerce: Commerce, db: Session) -> list[dict]:
     return [{
         "client_id": c.id, "prenom": c.prenom, "telephone": c.telephone, "cle": f"accueil:{c.id}",
         "prestation": "",
-        "texte": texte_accueil(commerce.nom, c.prenom, lien_carte(commerce, c)),
+        "expediteur": "court" if accueil_sans_lien() else "nom",
+        "texte": texte_accueil(commerce.nom, c.prenom, None if accueil_sans_lien() else lien_carte(commerce, c)),
     } for c in clients]
 
 
@@ -193,7 +205,7 @@ def tournee_commerce(commerce: Commerce, db: Session, moment: datetime | None = 
         return bilan
 
     utilises = sms_du_mois(commerce, db, moment)
-    a_faire = [("accueil", "nom", x) for x in accueils_a_envoyer(commerce, db)] + \
+    a_faire = [("accueil", x["expediteur"], x) for x in accueils_a_envoyer(commerce, db)] + \
               [("relance", "court", x) for x in a_relancer(commerce, db, heure_paris(moment).date())]
     if a_faire and envoyeur is None:
         envoyeur = envoyeur_du_moment()  # on ne contacte le fournisseur que s'il y a quelque chose à envoyer

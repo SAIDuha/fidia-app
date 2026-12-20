@@ -667,7 +667,8 @@ def test_histoire_d_une_cliente_importee():
     code = code_de(salon)
     gel = prestation(salon, "Gel accueil", 21)
     r = importer(salon, "Prénom;Nom;Portable\nSarah;Benali;0611223344\nInès;;0755667788\n".encode())
-    assert "Bonjour Sarah, c'était un plaisir de vous accueillir chez Onglerie Saïd." in r["accueil"]["exemple"]
+    # L'aperçu montre le SMS exactement comme il partira : « ï » devient « i » pour tenir dans un SMS simple.
+    assert "Bonjour Sarah, c'était un plaisir de vous accueillir chez Onglerie Said." in r["accueil"]["exemple"]
 
     # Le message d'accueil : une seule fois.
     assert salon.post(f"/api/import/{r['id']}/accueil").json()["preparees"] == 2

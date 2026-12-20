@@ -118,3 +118,22 @@ def test_une_reponse_sans_sms_de_fidia_reste_chez_ovh():
     with SessionLocal() as db:
         assert ovh.relever_reponses(db, faux) == 0
     assert faux.effaces == []
+
+
+def test_sans_nom_valide_l_accueil_part_du_numero_court_sans_lien(monkeypatch):
+    from app import sms as moteur
+    monkeypatch.setattr(moteur, "SMS_MODE", "ovh")
+    monkeypatch.setattr(config, "OVH_EXPEDITEUR", "")
+    salon = nouveau_commerce("Onglerie Zak")
+    lot = salon.post("/api/import/ajouter", json={"origine": "main", "certifie": True, "clientes": [
+        {"prenom": "Zak", "telephone": "0699770001"}]}).json()
+    salon.post(f"/api/import/{lot['id']}/accueil")
+    with SessionLocal() as db:
+        commerce = db.get(Commerce, id_commerce(code_de(salon)))
+        a_faire = moteur.accueils_a_envoyer(commerce, db)
+    assert len(a_faire) == 1 and a_faire[0]["expediteur"] == "court"
+    assert "http" not in a_faire[0]["texte"] and "chez Onglerie Zak" in a_faire[0]["texte"]
+    monkeypatch.setattr(config, "OVH_EXPEDITEUR", "FIDIA")
+    with SessionLocal() as db:
+        a_faire = moteur.accueils_a_envoyer(db.get(Commerce, id_commerce(code_de(salon))), db)
+    assert a_faire[0]["expediteur"] == "nom" and "/c/" in a_faire[0]["texte"]

@@ -270,10 +270,10 @@ def lien_carte(commerce: Commerce, client: Client, base: str) -> str:
 
 
 def texte_accueil(prenom: str, commerce: Commerce, lien: str) -> str:
-    return (
-        f"Bonjour {prenom}, c'était un plaisir de vous accueillir chez {commerce.nom}. "
-        f"Votre carte de fidélité vous attend ici : {lien} STOP pour ne plus recevoir de SMS"
-    )
+    """L'aperçu du message d'accueil : exactement ce que le moteur SMS enverra."""
+    from .. import sms as moteur
+    texte = moteur.texte_accueil(commerce.nom, prenom, None if moteur.accueil_sans_lien() else lien)
+    return (texte + moteur.PLACE_STOP).strip()
 
 
 @router.post("/ajouter")
