@@ -41,3 +41,13 @@ def test_sans_lien_ou_desactive_rien_n_est_propose():
     regler_avis(salon, LIEN, actif=False)
     assert tel.get(f"/api/c/{code}").json()["client"]["proposer_avis"] is False
     assert salon.get("/api/comptoir").json()["avis"]["actif"] is False
+
+
+def test_le_metier_ne_change_pas():
+    from test_scenarios import nouveau_commerce
+    salon = nouveau_commerce()
+    moi = salon.get("/api/moi").json()
+    r = salon.put("/api/moi", json={"nom": moi["nom"], "metier": "garage", "ville": moi["ville"], "lien_avis_google": ""})
+    assert r.status_code == 200 and r.json()["metier"] == moi["metier"]
+    r = salon.put("/api/moi", json={"nom": "Nouveau nom", "ville": moi["ville"], "lien_avis_google": ""})
+    assert r.status_code == 200 and r.json()["nom"] == "Nouveau nom" and r.json()["metier"] == moi["metier"]

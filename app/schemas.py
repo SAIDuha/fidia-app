@@ -66,7 +66,7 @@ class Connexion(BaseModel):
 
 class CommerceModif(BaseModel):
     nom: str = Field(min_length=1, max_length=120)
-    metier: str
+    metier: str | None = None  # ignoré : le métier est choisi à l'inscription et ne change plus
     ville: str = Field(default="", max_length=120)
     lien_avis_google: str = Field(default="", max_length=500)
     avis_actif: bool = True
@@ -81,7 +81,6 @@ class CommerceModif(BaseModel):
     def sans_espaces_autour(cls, valeur: str) -> str:
         return valeur.strip()
 
-    valider_metier = field_validator("metier")(_verifier_metier)
     valider_lien = field_validator("lien_avis_google")(_verifier_lien)
 
 

@@ -87,7 +87,7 @@ def verifier_creneau(commerce: Commerce, db: Session, debut: datetime, duree: in
         raise HTTPException(status.HTTP_409_CONFLICT, detail=f"Ce jour-là, le commerce est fermé ({raison.lower()}).")
     fin = debut + timedelta(minutes=duree)
     ouverture = datetime.combine(jour, time(commerce.heure_ouverture or 9), PARIS)
-    fermeture = datetime.combine(jour, time(min(23, commerce.heure_fermeture or 19)), PARIS)
+    fermeture = datetime.combine(jour, time(0), PARIS) + timedelta(hours=commerce.heure_fermeture or 19)
     if debut < ouverture or fin > fermeture:
         raise HTTPException(status.HTTP_409_CONFLICT,
                             detail=f"En dehors de vos horaires ({commerce.heure_ouverture or 9} h – {commerce.heure_fermeture or 19} h).")

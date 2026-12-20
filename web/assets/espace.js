@@ -3651,7 +3651,6 @@
         method: 'PUT',
         body: {
           nom: form.nom.value,
-          metier: form.metier.value,
           ville: form.ville.value,
           lien_avis_google: form.lien_avis_google.value,
           avis_actif: form.avis_actif.checked,
@@ -3928,17 +3927,11 @@
 
   async function demarrer() {
     try {
-      var resultats = await Promise.all([Fidia.api('/api/moi'), Fidia.api('/api/metiers'), Fidia.api('/api/comptoir')]);
+      var resultats = await Promise.all([Fidia.api('/api/moi'), null, Fidia.api('/api/comptoir')]);
       commerce = resultats[0];
 
-      var select = document.getElementById('select-metier');
-      resultats[1].forEach(function (m) {
-        var option = el('option', '', m.libelle);
-        option.value = m.code;
-        select.appendChild(option);
-      });
       form.nom.value = commerce.nom;
-      form.metier.value = commerce.metier;
+      document.getElementById('cm-metier').textContent = commerce.metier_libelle;
       form.ville.value = commerce.ville;
       form.lien_avis_google.value = commerce.lien_avis_google;
       form.avis_actif.checked = commerce.avis_actif !== false;

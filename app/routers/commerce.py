@@ -62,14 +62,13 @@ def modifier_moi(
     db: Session = Depends(get_db),
 ) -> CommerceSortie:
     commerce.nom = donnees.nom
-    commerce.metier = donnees.metier
     commerce.ville = donnees.ville
     commerce.lien_avis_google = donnees.lien_avis_google
     commerce.avis_actif = donnees.avis_actif
     ouverture = commerce.heure_ouverture if donnees.heure_ouverture is None else donnees.heure_ouverture
     fermeture = commerce.heure_fermeture if donnees.heure_fermeture is None else donnees.heure_fermeture
     if fermeture <= ouverture:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="L'heure de fermeture doit être après l'ouverture.")
+        raise HTTPException(422, detail="L'heure de fermeture doit être après l'ouverture.")
     commerce.heure_ouverture, commerce.heure_fermeture = ouverture, fermeture
     if donnees.agenda_actif is not None:
         commerce.agenda_actif = donnees.agenda_actif

@@ -1876,6 +1876,7 @@ body.cl-page:has(.cl.t-coral) { background: var(--coral); }
 .cm-seg { align-self: center; margin: 0 auto 6px; width: max-content; }
 .cm-seg[hidden] { display: none; }
 #vue-commerce.cm-large .cpt-page-vue, #vue-commerce .cpt-page-vue { max-width: 1200px; }
+.cm-infos[hidden] { display: none; }
 .cm-infos { display: grid; grid-template-columns: 1.5fr 1fr; gap: 18px; align-items: start; }
 .cm-carte { background: #FFFFFF; border: 1.5px solid var(--border); border-radius: 22px; padding: 22px 24px; }
 .cm-carte h3 { font: 700 19px var(--font-display); letter-spacing: -.02em; margin: 0 0 14px; }
@@ -1948,3 +1949,8 @@ body.cl-page:has(.cl.t-coral) { background: var(--coral); }
   .ag-grille { overflow-x: auto; grid-template-columns: 44px repeat(6, minmax(110px, 1fr)); }
 }
 .ag-tete h1 em { font-style: normal; color: var(--coral); }
+
+/* Se déconnecter : notre orange */
+#sortir { background: var(--coral); border-color: var(--coral); color: #FFFFFF; }
+#sortir:hover { background: #C93A1F; border-color: #C93A1F; }
+.cm-fige { display: flex; align-items: center; background: var(--cream); color: var(--grey); cursor: default; }
