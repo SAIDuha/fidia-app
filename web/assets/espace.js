@@ -1559,7 +1559,7 @@
       seg.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b.dataset.partie === cle); });
     }
     if (!depuisAdresse) history.replaceState(null, '', nom === 'comptoir' ? '/espace.html' : '/espace.html#' + nom);
-    if (nom === 'affiche') chargerAffiche().then(function () { requestAnimationFrame(function () { placerAide(); ajusterAffiche2(); }); });
+    if (nom === 'affiche') chargerAffiche().then(function () { requestAnimationFrame(function () { placerAide(); ajusterAffiche2(); serrerCote(); }); });
     if (nom === 'clientes') chargerClientes();
     if (nom === 'messages') chargerMessages();
     if (nom === 'agenda') chargerAgenda();
@@ -3324,6 +3324,17 @@
     }
   }
   window.addEventListener('resize', ajusterAffiche2);
+
+  // La colonne de gauche ne doit jamais défiler : si elle déborde, on cache l'aide (sauf quand des choix sont ouverts).
+  function serrerCote() {
+    var cote = document.querySelector('.af-cote');
+    if (!cote || !cote.offsetParent) return;
+    cote.classList.remove('serre');
+    if (cote.scrollHeight > cote.clientHeight + 1) cote.classList.add('serre');
+  }
+  window.addEventListener('resize', serrerCote);
+  new MutationObserver(function () { requestAnimationFrame(serrerCote); })
+    .observe(document.querySelector('.af-cote'), { attributes: true, subtree: true, attributeFilter: ['hidden'] });
   document.fonts && document.fonts.ready.then(function () { if (reglages) ajusterAffiche2(); });
 
   document.querySelectorAll('#af-modeles button').forEach(function (b) {

@@ -2093,3 +2093,25 @@ body.cl-page:has(.cl.t-coral) { background: var(--coral); }
   .af-bas .etat { min-height: 0; }
   .af-cote .af-couleurs button { width: 32px; height: 32px; }
 }
+
+/* La colonne de gauche ne défile jamais : tout se resserre avec la hauteur de l'écran. */
+@media (min-width: 1101px) {
+  .af-cote { overflow: hidden; padding: clamp(12px, 2.2vh, 20px) 20px; }
+  .af-cote .af-seg { margin-bottom: clamp(8px, 1.8vh, 20px); }
+  .af-cote .af-seg button { padding: clamp(5px, 1vh, 8px) 0; }
+  .af-bloc { padding: clamp(6px, 1.5vh, 16px) 0; }
+  .af-lab { margin-bottom: clamp(5px, 1vh, 10px); }
+  .af-modeles button { padding: clamp(5px, 1vh, 9px) 0; }
+  .af-cote .af-couleurs button { width: clamp(28px, 4.2vh, 36px); height: clamp(28px, 4.2vh, 36px); }
+  .af-bas { padding-top: clamp(6px, 1.4vh, 16px); gap: clamp(5px, 1vh, 8px); }
+  .af-bas .pilule { min-height: clamp(36px, 5.4vh, 46px); }
+  .af-bas .etat { min-height: 0; }
+  /* Écran vraiment bas : l'aide se cache (les zones cliquables restent visibles sur l'affiche). */
+  .af-cote.serre #af-bloc-texte .af-aide { display: none; }
+  .af-cote.serre #af-bloc-texte { padding-top: 0; padding-bottom: 0; border-top: 0; }
+  .af-cote.serre #af-bloc-texte .af-lab { display: none; }
+}
+@media (min-width: 1101px) and (max-height: 860px) {
+  .af-cote:has(.af-pop:not([hidden])) .af-bloc:not(#af-bloc-texte) { display: none; }
+  .af-cote:has(.af-pop:not([hidden])) #af-bloc-texte { border-top: 0; padding-top: 0; }
+}
