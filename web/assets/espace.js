@@ -1559,7 +1559,7 @@
       seg.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b.dataset.partie === cle); });
     }
     if (!depuisAdresse) history.replaceState(null, '', nom === 'comptoir' ? '/espace.html' : '/espace.html#' + nom);
-    if (nom === 'affiche') chargerAffiche().then(function () { requestAnimationFrame(placerAide); });
+    if (nom === 'affiche') chargerAffiche().then(function () { requestAnimationFrame(function () { placerAide(); ajusterAffiche2(); }); });
     if (nom === 'clientes') chargerClientes();
     if (nom === 'messages') chargerMessages();
     if (nom === 'agenda') chargerAgenda();
@@ -2762,6 +2762,13 @@
     document.getElementById('nom-commerce').textContent = commerce.nom;
     document.getElementById('af-nom').textContent = commerce.nom;
     document.getElementById('af-k').textContent = commerce.metier_libelle + (commerce.ville ? ' · ' + commerce.ville : '');
+    var initiale = (commerce.nom.trim().charAt(0) || 'F').toUpperCase();
+    document.getElementById('a2-nom').textContent = commerce.nom;
+    document.getElementById('a2-tel-nom').textContent = commerce.nom;
+    document.getElementById('a2-tel-k').textContent = [commerce.metier === 'autre' ? '' : commerce.metier_libelle, commerce.ville].filter(Boolean).join(' · ');
+    document.getElementById('a2-ville').textContent = commerce.ville || commerce.nom;
+    document.getElementById('a2-mono').textContent = initiale;
+    document.getElementById('a2-m').textContent = initiale;
     document.title = commerce.nom + ' · Fidia';
     var exp = document.getElementById('ps-expediteur');
     if (exp) exp.textContent = commerce.nom;
@@ -3182,8 +3189,151 @@
     document.querySelectorAll('#af-recompenses button').forEach(function (b) {
       b.setAttribute('aria-pressed', b.dataset.r === reglages.recompense ? 'true' : 'false');
     });
+    dessinerAffiche2();
     dessinerPage();
   }
+
+  // ---------- Modèle « Téléphone » ----------
+  // Le fond change selon le métier : quelques petits dessins au trait, très légers.
+  var A2_DESSINS = {
+    ciseaux: '<circle cx="8" cy="10" r="6"/><circle cx="8" cy="30" r="6"/><path d="M13 13 38 28M13 27 38 12"/>',
+    peigne: '<path d="M2 8h36v8H2zM6 16v14M12 16v14M18 16v14M24 16v14M30 16v14M36 16v14"/>',
+    rasoir: '<path d="M4 30 22 12M22 12h14v8H24z"/>',
+    moustache: '<path d="M4 22c6-8 14-4 16 0 2-4 10-8 16 0-6 6-14 4-16-1-2 5-10 7-16 1z"/>',
+    vernis: '<path d="M14 4h12v10H14zM10 14h20v22H10z"/><path d="M14 22h12"/>',
+    lime: '<path d="M8 36 34 6a3 3 0 0 1 4 4L12 40a3 3 0 0 1-4-4z"/>',
+    etoile: '<path d="M20 4c1 10 6 15 16 16-10 1-15 6-16 16-1-10-6-15-16-16 10-1 15-6 16-16z"/>',
+    goutte: '<path d="M20 4c8 11 12 17 12 23a12 12 0 0 1-24 0c0-6 4-12 12-23z"/>',
+    pinceau: '<path d="M30 4 16 22M16 22c-6-2-10 4-10 12 8 0 14-4 12-10z"/>',
+    pot: '<path d="M8 12h24v6H8zM10 18h20v16a2 2 0 0 1-2 2H12a2 2 0 0 1-2-2z"/>',
+    fleur: '<circle cx="20" cy="20" r="4"/><circle cx="20" cy="9" r="6"/><circle cx="31" cy="20" r="6"/><circle cx="20" cy="31" r="6"/><circle cx="9" cy="20" r="6"/>',
+    patte: '<path d="M20 22c6 0 11 5 11 10 0 4-4 5-11 5S9 36 9 32c0-5 5-10 11-10z"/><circle cx="8" cy="17" r="3.5"/><circle cx="15" cy="9" r="3.5"/><circle cx="25" cy="9" r="3.5"/><circle cx="32" cy="17" r="3.5"/>',
+    os: '<path d="M10 14a5 5 0 1 1 6-6l8 8a5 5 0 1 1 6 6 5 5 0 1 1-6 6l-8-8a5 5 0 1 1-6-6z"/>',
+    brosse: '<path d="M4 10h22v10H4zM8 20v8M13 20v8M18 20v8M23 20v8M26 15h10"/>',
+    coeur: '<path d="M20 34S5 25 5 15a7.5 7.5 0 0 1 15-2 7.5 7.5 0 0 1 15 2c0 10-15 19-15 19z"/>',
+    cle: '<path d="M26 4a8 8 0 0 0-7 11L5 29a3 3 0 0 0 5 5l14-14a8 8 0 0 0 11-7l-5 3-5-5 3-5z"/>',
+    roue: '<circle cx="20" cy="20" r="15"/><circle cx="20" cy="20" r="5"/><path d="M20 5v10M20 25v10M5 20h10M25 20h10"/>',
+    ecrou: '<path d="M12 6h16l8 14-8 14H12L4 20z"/><circle cx="20" cy="20" r="5"/>',
+    voiture: '<path d="M4 26v-6l5-8h20l6 8v6zM4 26h32"/><circle cx="11" cy="28" r="4"/><circle cx="29" cy="28" r="4"/>',
+    haltere: '<path d="M4 14v12M9 10v20M31 10v20M36 14v12M9 20h22"/>',
+    chrono: '<circle cx="20" cy="23" r="13"/><path d="M20 23v-7M16 4h8M20 4v6"/>',
+    bouteille: '<path d="M16 4h8v6l4 5v21H12V15l4-5z"/><path d="M12 22h16"/>',
+    eclair: '<path d="M22 4 8 24h10l-2 12 14-20H20z"/>',
+    ancre: '<circle cx="20" cy="8" r="4"/><path d="M20 12v24M12 18h16M6 26c2 7 8 10 14 10s12-3 14-10"/>',
+    rose: '<path d="M20 30c-8 0-12-6-12-12 4 0 6 2 7 4 0-6 2-10 5-12 3 2 5 6 5 12 1-2 3-4 7-4 0 6-4 12-12 12zM20 30v8"/>',
+    encre: '<path d="M12 14h16v20H12zM15 6h10v8H15z"/><path d="M16 24h8"/>',
+    lunettes: '<circle cx="10" cy="24" r="7"/><circle cx="30" cy="24" r="7"/><path d="M17 23c2-2 4-2 6 0M3 22 6 12M37 22 34 12"/>',
+    oeil: '<path d="M3 20c5-8 11-12 17-12s12 4 17 12c-5 8-11 12-17 12S8 28 3 20z"/><circle cx="20" cy="20" r="5"/>',
+    etui: '<path d="M4 14h32v14a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z"/><path d="M4 20h32"/>',
+    rond: '<circle cx="20" cy="20" r="12"/>',
+    vague: '<path d="M2 22c6-8 12-8 18 0s12 8 18 0"/>',
+    triangle: '<path d="M20 6 34 32H6z"/>'
+  };
+  var A2_METIERS = {
+    barbier: ['ciseaux', 'peigne', 'rasoir', 'moustache'],
+    coiffure: ['ciseaux', 'peigne', 'goutte', 'etoile'],
+    onglerie: ['vernis', 'lime', 'etoile', 'goutte'],
+    institut: ['pinceau', 'pot', 'fleur', 'goutte'],
+    toiletteur: ['patte', 'os', 'brosse', 'coeur'],
+    garage: ['cle', 'roue', 'ecrou', 'voiture'],
+    sport: ['haltere', 'chrono', 'bouteille', 'eclair'],
+    tatoueur: ['ancre', 'rose', 'encre', 'etoile'],
+    opticien: ['lunettes', 'oeil', 'etui', 'rond'],
+    autre: ['rond', 'etoile', 'vague', 'triangle']
+  };
+  var A2_PLACES = [[8, 10, -15], [100, 6, 10], [52, 58, 25], [134, 74, -20], [10, 112, 5], [92, 128, -8]];
+  var A2_ICONES = {
+    carte: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18M7 15h4"/>',
+    cadeau: '<rect x="4" y="9" width="16" height="11" rx="1.5"/><path d="M3 9h18M12 9v11M12 9c-2-4-6-4-6-1.5S10 9 12 9zM12 9c2-4 6-4 6-1.5S14 9 12 9z"/>',
+    sms: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/>',
+    tel: '<rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/>'
+  };
+
+  function motifMetier(metier, couleurTrait) {
+    var noms = A2_METIERS[metier] || A2_METIERS.autre;
+    var g = A2_PLACES.map(function (p, i) {
+      return '<g transform="translate(' + p[0] + ' ' + p[1] + ') rotate(' + p[2] + ' 20 20)">' + A2_DESSINS[noms[i % noms.length]] + '</g>';
+    }).join('');
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180" viewBox="0 0 180 180" fill="none" stroke="' + couleurTrait +
+      '" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">' + g + '</svg>';
+    return 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
+  }
+
+  function ligneA2(icone, texte) {
+    var l = el('div', 'a2-l');
+    var i = el('i');
+    i.innerHTML = '<svg viewBox="0 0 24 24">' + A2_ICONES[icone] + '</svg>';
+    l.append(i, el('span', '', texte));
+    return l;
+  }
+
+  function dessinerAffiche2() {
+    var a2 = document.getElementById('affiche2');
+    var telephone = reglages.modele === 'telephone';
+    a2.className = 'affiche2 t-' + reglages.couleur;
+    a2.hidden = !telephone;
+    affiche.hidden = !!telephone;
+    document.querySelectorAll('#af-modeles button').forEach(function (b) {
+      b.setAttribute('aria-pressed', b.dataset.m === (reglages.modele || 'classique') ? 'true' : 'false');
+    });
+    document.getElementById('a2-motif').style.backgroundImage = motifMetier(reglages.metier || commerce.metier, reglages.couleur === 'cream' ? '#14161A' : '#FFFFFF');
+
+    // La phrase : le début en italique, la fin en très gros.
+    var debut = '', fin = '';
+    if (reglages.phrase === 'perso') fin = reglages.phrase_perso || 'Votre phrase ici';
+    else {
+      var ph = reglages.phrases.filter(function (x) { return x.code === reglages.phrase; })[0] || reglages.phrases[0];
+      debut = ph.debut; fin = ph.fin;
+    }
+    document.getElementById('a2-debut').textContent = debut;
+    document.getElementById('a2-fin').textContent = fin;
+
+    // La carte du téléphone et la liste « En scannant ».
+    document.getElementById('a2-carte-t').textContent = titreCarte().replace(/\.$/, '');
+    var tamp = document.getElementById('a2-tamp');
+    tamp.textContent = '';
+    for (var t = 0; t < reglages.tampons; t++) tamp.appendChild(el('span', t < 3 ? 'ok' : ''));
+    var liste = document.getElementById('a2-liste');
+    liste.querySelectorAll('.a2-l').forEach(function (x) { x.remove(); });
+    liste.appendChild(ligneA2('carte', 'Votre carte de fidélité sur votre téléphone'));
+    if (aUneRecompense()) liste.appendChild(ligneA2('cadeau', titreCarte().replace(/\.$/, '')));
+    liste.appendChild(ligneA2('sms', 'Un SMS quand un créneau se libère'));
+    liste.appendChild(ligneA2('tel', 'Aucune appli à installer'));
+
+    if (telephone) requestAnimationFrame(ajusterAffiche2);
+  }
+
+  // Taille : l'affiche remplit la place disponible ; le titre rétrécit s'il est long.
+  function ajusterAffiche2() {
+    var a2 = document.getElementById('affiche2');
+    if (a2.hidden) return;
+    var scene = document.getElementById('af-scene');
+    var k = Math.min((scene.clientHeight - 8) / 1050, (scene.clientWidth - 8) / 740, 1);
+    if (window.innerWidth <= 1100) k = Math.min((scene.clientWidth - 8) / 740, .62);
+    a2.style.setProperty('--k', Math.max(.3, k).toFixed(4));
+    var boite = document.getElementById('a2-accroche');
+    var gros = document.getElementById('a2-fin');
+    var script = document.getElementById('a2-debut');
+    for (var taille = 26; taille >= 18; taille -= 1) {
+      script.style.fontSize = taille + 'px';
+      if (script.scrollWidth <= script.clientWidth + 1 && script.scrollHeight <= 64) break;
+    }
+    for (var g = 54; g >= 26; g -= 2) {
+      gros.style.fontSize = g + 'px';
+      if (boite.scrollHeight <= boite.clientHeight + 1 && gros.scrollWidth <= gros.clientWidth + 1) break;
+    }
+  }
+  window.addEventListener('resize', ajusterAffiche2);
+  document.fonts && document.fonts.ready.then(function () { if (reglages) ajusterAffiche2(); });
+
+  document.querySelectorAll('#af-modeles button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      reglages.modele = b.dataset.m;
+      fermerPop();
+      dessinerAffiche();
+      sauverAffiche();
+    });
+  });
 
   function dessinerLogo() {
     var zone = document.getElementById('af-zone');
@@ -3197,9 +3347,15 @@
       zone.appendChild(img);
       clogo.src = src;
       clogo.hidden = false;
+      ['a2-logo', 'a2-m-logo'].forEach(function (id) { var i = document.getElementById(id); i.src = src; i.hidden = false; });
+      document.getElementById('a2-mono').hidden = true;
+      document.getElementById('a2-m').hidden = true;
     } else {
       clogo.hidden = true;
       clogo.removeAttribute('src');
+      ['a2-logo', 'a2-m-logo'].forEach(function (id) { var i = document.getElementById(id); i.hidden = true; i.removeAttribute('src'); });
+      document.getElementById('a2-mono').hidden = false;
+      document.getElementById('a2-m').hidden = false;
     }
     document.getElementById('af-retirer').hidden = !reglages.a_un_logo;
     logoVersion = Date.now();
@@ -3257,6 +3413,7 @@
       document.getElementById('af-phrase-perso').value = reglages.phrase_perso;
       document.getElementById('af-recompense-perso').value = reglages.recompense_perso;
       document.getElementById('af-qr').src = '/api/affiche/qr.svg';
+      document.getElementById('a2-qr').src = '/api/affiche/qr.svg';
       document.getElementById('pc-ouvrir').href = reglages.lien_scan;
       construireChoix();
       dessinerAffiche();
@@ -3275,6 +3432,7 @@
           method: 'PUT',
           body: {
             couleur: reglages.couleur,
+            modele: reglages.modele || 'classique',
             phrase: reglages.phrase,
             phrase_perso: reglages.phrase_perso,
             recompense: reglages.recompense,
@@ -3293,30 +3451,12 @@
 
   // On règle directement sur l'affiche : un clic sur la phrase ou la récompense ouvre ses choix à côté.
   var popOuvert = null;   // { zone, pop }
-  var POPS = { 'af-accroche': 'af-pop-phrase', 'af-coupon': 'af-pop-rec' };
+  var POPS = { 'af-accroche': 'af-pop-phrase', 'af-coupon': 'af-pop-rec', 'a2-accroche': 'af-pop-phrase', 'a2-coupon': 'af-pop-rec' };
 
-  function placerAide() {
-    var aide = document.querySelector('#af-scene .af-aide');
-    var scene = document.getElementById('af-scene').getBoundingClientRect();
-    var a = affiche.getBoundingClientRect();
-    if (!a.width) return;
-    aide.style.right = (scene.right - a.left + 32) + 'px';
-    aide.hidden = a.left - scene.left < 200;
-  }
-  function placerPop() {
-    placerAide();
-    if (!popOuvert || window.innerWidth <= 1100) return;
-    var scene = document.getElementById('af-scene').getBoundingClientRect();
-    var a = affiche.getBoundingClientRect();
-    var z = popOuvert.zone.getBoundingClientRect();
-    var p = popOuvert.pop;
-    var gauche = a.right - scene.left + 28;
-    if (gauche + p.offsetWidth > scene.width) gauche = Math.max(0, a.left - scene.left - p.offsetWidth - 28);
-    var haut = z.top - scene.top + z.height / 2 - p.offsetHeight / 2;
-    haut = Math.max(0, Math.min(haut, scene.height - p.offsetHeight));
-    p.style.left = gauche + 'px';
-    p.style.top = haut + 'px';
-  }
+  // L'aide est rangée dans la colonne de gauche : plus rien à placer.
+  function placerAide() {}
+  // Les choix s'ouvrent dans la colonne de gauche, sous « Texte » : rien à placer.
+  function placerPop() {}
   function fermerPop() {
     if (!popOuvert) return;
     popOuvert.pop.hidden = true;
@@ -3471,13 +3611,7 @@
     placerPcAide();
   }
 
-  function placerPcAide() {
-    var aide = document.getElementById('pc-aide');
-    var scene = document.getElementById('pc-scene').getBoundingClientRect();
-    var tel = apercu.parentElement.getBoundingClientRect();
-    aide.style.right = (scene.right - tel.left + 32) + 'px';
-    aide.hidden = tel.left - scene.left < 200;
-  }
+  function placerPcAide() {}
 
   function choixPop(libelle, actif, quandClic) {
     var b = el('button', '', libelle);
@@ -3564,17 +3698,8 @@
     pcPop.hidden = true;
     apercu.querySelectorAll('.actif').forEach(function (z) { z.classList.remove('actif'); });
   }
-  function placerPcPop() {
-    if (pcPop.hidden || !zoneOuverte || window.innerWidth <= 1100) return;
-    var scene = document.getElementById('pc-scene').getBoundingClientRect();
-    var tel = apercu.parentElement.getBoundingClientRect();
-    var z = apercu.querySelector('[data-zone="' + zoneOuverte + '"]');
-    if (!z) return;
-    var r = z.getBoundingClientRect();
-    pcPop.style.left = (tel.right - scene.left + 28) + 'px';
-    var haut = r.top - scene.top + r.height / 2 - pcPop.offsetHeight / 2;
-    pcPop.style.top = Math.max(0, Math.min(haut, scene.height - pcPop.offsetHeight)) + 'px';
-  }
+  function placerPcPop() {}   // les choix s'ouvrent dans la colonne de gauche
+
 
   apercu.addEventListener('click', function (e) {
     var z = e.target.closest('[data-zone]');
@@ -3601,9 +3726,13 @@
       document.getElementById('af-imprimer').hidden = page;
       document.getElementById('af-pdf').hidden = page;
       document.getElementById('pc-ouvrir').hidden = !page;
+      document.getElementById('af-aide').hidden = page;
+      document.getElementById('pc-aide').hidden = !page;
+      document.getElementById('af-lab-couleur').textContent = page ? 'Couleur de la carte' : 'Couleur';
+      document.getElementById('af-bloc-modele').hidden = page;
       fermerPop();
       fermerPcPop();
-      if (page) dessinerPage(); else requestAnimationFrame(placerAide);
+      if (page) dessinerPage(); else requestAnimationFrame(function () { placerAide(); ajusterAffiche2(); });
     });
   });
 

@@ -24,15 +24,26 @@ LOGO_TYPES = {"image/png", "image/jpeg", "image/webp"}
 _DATA_URL = re.compile(r"^data:(image/[a-z]+);base64,(.+)$", re.S)
 
 
+MODELES = ("classique", "telephone")
+
+
 class AfficheModif(BaseModel):
     couleur: str = "ink"
     phrase: str = "creneau"
     phrase_perso: str = Field(default="", max_length=80)
     recompense: str = ""
     recompense_perso: str = Field(default="", max_length=40)
+    modele: str | None = None   # absent = inchangé
     # Page client : nombre de tampons et prestations proposées (None = toutes).
     tampons: int = 10
     page_prestations: list[int] | None = None
+
+    @field_validator("modele")
+    @classmethod
+    def modele_connu(cls, valeur: str | None) -> str | None:
+        if valeur is not None and valeur not in MODELES:
+            raise ValueError("Modèle d'affiche inconnu.")
+        return valeur
 
     @field_validator("tampons")
     @classmethod
@@ -90,6 +101,8 @@ def etat_affiche(commerce: Commerce, request: Request, db: Session) -> dict:
     code = assurer_code_public(commerce, db)
     return {
         "couleur": commerce.affiche_couleur or "ink",
+        "modele": commerce.affiche_modele or "classique",
+        "metier": commerce.metier,
         "phrase": commerce.affiche_phrase or "creneau",
         "phrase_perso": commerce.affiche_phrase_perso or "",
         "recompense": commerce.affiche_recompense or "",
@@ -124,6 +137,8 @@ def modifier_affiche(
     commerce.affiche_recompense = donnees.recompense
     commerce.affiche_recompense_perso = donnees.recompense_perso
     commerce.carte_tampons = donnees.tampons
+    if donnees.modele is not None:
+        commerce.affiche_modele = donnees.modele
     if donnees.page_prestations is None:
         commerce.page_prestations = ""
     else:

@@ -43,6 +43,8 @@ class Commerce(Base):
     affiche_phrase_perso: Mapped[str] = mapped_column(String(80), default="")
     affiche_recompense: Mapped[str] = mapped_column(String(20), default="")
     affiche_recompense_perso: Mapped[str] = mapped_column(String(40), default="")
+    # Modèle d'affiche : « classique » (QR + récompense) ou « telephone » (téléphone, motif du métier).
+    affiche_modele: Mapped[str] = mapped_column(String(12), default="classique")
     # Logo du commerçant (facultatif), gardé en base pour survivre aux redémarrages de Render.
     logo_donnees: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True, default=None)
     logo_type: Mapped[str] = mapped_column(String(40), default="")

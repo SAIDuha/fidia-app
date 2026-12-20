@@ -8,7 +8,7 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Lora:ital,wght@1,500&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/style.css">
 </head>
 <body class="cpt-page">
@@ -179,17 +179,60 @@
     <main class="cpt-vue" id="vue-affiche" role="tabpanel" aria-labelledby="tab-affiche" hidden>
       <div class="afb">
         <h1 class="sr-only" id="titre-affiche">Votre affiche et la page de vos clients</h1>
-        <div class="af-seg" role="group" aria-label="Ce que vous personnalisez">
-          <button type="button" data-vue="affiche" aria-pressed="true">L'affiche</button>
-          <button type="button" data-vue="page" aria-pressed="false">La page client</button>
-        </div>
+        <aside class="af-cote" aria-label="Réglages">
+          <div class="af-seg" role="group" aria-label="Ce que vous personnalisez">
+            <button type="button" data-vue="affiche" aria-pressed="true">L'affiche</button>
+            <button type="button" data-vue="page" aria-pressed="false">La page client</button>
+          </div>
+          <div class="af-bloc" id="af-bloc-modele">
+            <p class="af-lab">Modèle</p>
+            <div class="af-modeles" id="af-modeles" role="group" aria-label="Modèle d'affiche">
+              <button type="button" data-m="classique" aria-pressed="true">Classique</button>
+              <button type="button" data-m="telephone" aria-pressed="false">Téléphone</button>
+            </div>
+          </div>
+          <div class="af-bloc">
+            <p class="af-lab" id="af-lab-couleur">Couleur</p>
+            <div class="af-couleurs" id="af-couleurs" role="group" aria-labelledby="af-lab-couleur">
+              <button type="button" data-c="ink" aria-label="Noir" style="background:#14161A"></button>
+              <button type="button" data-c="cream" aria-label="Crème" style="background:#F6F4EF"></button>
+              <button type="button" data-c="teal" aria-label="Vert" style="background:#0F766E"></button>
+              <button type="button" data-c="coral" aria-label="Orange" style="background:#E5482B"></button>
+            </div>
+          </div>
+          <div class="af-bloc">
+            <p class="af-lab">Logo</p>
+            <div class="af-logo">
+              <span class="zone" id="af-zone"></span>
+              <label class="af-dock-btn">Ajouter mon logo<input type="file" id="af-fichier" accept="image/png,image/jpeg,image/webp"></label>
+              <button class="af-lien" type="button" id="af-retirer" hidden>Retirer</button>
+            </div>
+          </div>
+          <div class="af-bloc">
+            <p class="af-lab" id="af-lab-texte">Texte</p>
+            <p class="af-aide" id="af-aide">Cliquez sur <b>la phrase</b> ou sur <b>la récompense</b> de l'affiche pour les changer.</p>
+            <p class="af-aide" id="pc-aide" hidden>Ce que vos clients voient après avoir scanné. Cliquez sur <b>la carte</b>, <b>les tampons</b> ou <b>les prestations</b> pour les changer.</p>
+            <div class="af-pop" id="af-pop-phrase" role="dialog" aria-label="Choisir la phrase" hidden>
+              <div class="af-phrases" id="af-phrases" role="group" aria-label="Phrase d'accroche"></div>
+              <input class="af-champ" id="af-phrase-perso" maxlength="80" placeholder="Ex. Scannez et recevez votre soin des mains offert" aria-label="Votre propre phrase" hidden>
+            </div>
+            <div class="af-pop" id="af-pop-rec" role="dialog" aria-label="Choisir la récompense" hidden>
+              <div class="af-recompenses" id="af-recompenses" role="group" aria-label="Récompense"></div>
+              <input class="af-champ" id="af-recompense-perso" maxlength="40" placeholder="Ex. Un soin des mains offert" aria-label="Votre récompense" hidden>
+            </div>
+            <div class="af-pop pc-pop" id="pc-pop" role="dialog" aria-label="Personnaliser" hidden></div>
+          </div>
+          <div class="af-bas">
+            <span class="etat" id="af-etat" aria-live="polite"></span>
+            <button class="pilule coral" type="button" id="af-pdf">Télécharger en PDF</button>
+            <button class="pilule contour-clair" type="button" id="af-imprimer">Imprimer</button>
+            <a class="pilule contour-clair" id="pc-ouvrir" href="#" target="_blank" rel="noopener" hidden>Ouvrir la page</a>
+          </div>
+        </aside>
         <div class="af-scene pc-scene" id="pc-scene" hidden>
-          <p class="af-aide pc-aide" id="pc-aide">Ce que vos clients voient après avoir scanné. Cliquez sur la carte, les tampons ou les prestations pour les changer.</p>
           <div class="pc-tel" aria-label="Aperçu de la page client"><div class="cl apercu" id="pc-apercu"></div></div>
-          <div class="af-pop pc-pop" id="pc-pop" role="dialog" aria-label="Personnaliser" hidden></div>
         </div>
         <div class="af-scene" id="af-scene">
-          <p class="af-aide">Cliquez sur la phrase ou sur la récompense de l'affiche pour la changer.</p>
           <article class="affiche t-ink" id="affiche" aria-label="Aperçu de votre affiche">
             <div class="tete">
               <img class="clogo" id="af-clogo" alt="" hidden>
@@ -209,36 +252,41 @@
             </div>
           </article>
 
-          <div class="af-pop" id="af-pop-phrase" role="dialog" aria-label="Choisir la phrase" hidden>
-            <div class="af-phrases" id="af-phrases" role="group" aria-label="Phrase d'accroche"></div>
-            <input class="af-champ" id="af-phrase-perso" maxlength="80" placeholder="Ex. Scannez et recevez votre soin des mains offert" aria-label="Votre propre phrase" hidden>
-          </div>
-          <div class="af-pop" id="af-pop-rec" role="dialog" aria-label="Choisir la récompense" hidden>
-            <div class="af-recompenses" id="af-recompenses" role="group" aria-label="Récompense"></div>
-            <input class="af-champ" id="af-recompense-perso" maxlength="40" placeholder="Ex. Un soin des mains offert" aria-label="Votre récompense" hidden>
-          </div>
+          <!-- Modèle « Téléphone » : dessiné à la taille A5 (740 × 1050), puis mis à l'échelle. -->
+          <article class="affiche2 t-coral" id="affiche2" aria-label="Aperçu de votre affiche" hidden>
+            <div class="a2">
+              <div class="a2-fond"></div><div class="a2-motif" id="a2-motif"></div>
+              <div class="a2-tete"><span class="a2-mono" id="a2-mono"></span><img class="a2-mono a2-logo" id="a2-logo" alt="" hidden><span class="a2-sep"></span><b id="a2-nom"></b></div>
+              <div class="a2-creme"></div>
+              <div class="a2-titre af-zone-clic" id="a2-accroche" role="button" tabindex="0" aria-haspopup="true" aria-controls="af-pop-phrase" aria-label="Changer la phrase">
+                <p class="a2-script" id="a2-debut"></p><p class="a2-gros" id="a2-fin"></p>
+              </div>
+              <div class="a2-sombre"></div>
+              <div class="a2-info">i</div>
+              <div class="a2-liste" id="a2-liste"><h2>En scannant :</h2></div>
+              <div class="a2-tel"><div class="a2-cadre"><div class="a2-ecran">
+                <span class="a2-ile"></span>
+                <div class="a2-st"><span>9:41</span><span class="a2-icones">
+                  <svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+                  <svg width="16" height="12" viewBox="0 0 16 12"><path d="M8 11.5 10.4 9a3.4 3.4 0 0 0-4.8 0zM3.6 7a6.3 6.3 0 0 1 8.8 0l1.5-1.5a8.4 8.4 0 0 0-11.8 0zM.5 3.9a10.7 10.7 0 0 1 15 0L16 3.4 14.6 2a12.7 12.7 0 0 0-13.2 0L0 3.4z"/></svg>
+                  <svg width="25" height="12" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.5" fill="none" stroke="#14161A" opacity=".4"/><rect x="2.5" y="2.5" width="19" height="8" rx="2"/><path d="M25 4.5v4c.8-.3 1.5-1 1.5-2s-.7-1.7-1.5-2z" opacity=".45"/></svg>
+                </span></div>
+                <div class="a2-corps">
+                  <div class="a2-ent"><span class="a2-m" id="a2-m"></span><img class="a2-m" id="a2-m-logo" alt="" hidden><span><b id="a2-tel-nom"></b><small id="a2-tel-k"></small></span></div>
+                  <div class="a2-carte af-zone-clic" id="a2-coupon" role="button" tabindex="0" aria-haspopup="true" aria-controls="af-pop-rec" aria-label="Changer la récompense">
+                    <div class="a2-carte-k">CARTE DE FIDÉLITÉ</div><div class="a2-carte-t" id="a2-carte-t"></div><div class="a2-tamp" id="a2-tamp"></div>
+                  </div>
+                  <div class="a2-qr"><img id="a2-qr" alt="QR code à scanner"><span class="a2-qr-c"><svg aria-hidden="true"><use href="#logo"/></svg></span></div>
+                  <div class="a2-scan">Scannez avec l'appareil photo</div>
+                </div>
+                <div class="a2-home"><span></span></div>
+              </div></div></div>
+              <div class="a2-pied"><span class="a2-g"><span class="a2-rond"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></span><span id="a2-ville"></span></span><span class="a2-g"><span class="a2-rond"><svg class="a2-fidia" aria-hidden="true"><use href="#logo"/></svg></span><b>fid<em>ia</em></b></span></div>
+            </div>
+          </article>
+
         </div>
 
-        <div class="af-dock">
-          <span class="af-dock-lab">Couleur</span>
-          <div class="af-couleurs" id="af-couleurs" role="group" aria-label="Couleur de l'affiche">
-            <button type="button" data-c="ink" aria-label="Noir" style="background:#14161A"></button>
-            <button type="button" data-c="cream" aria-label="Crème" style="background:#F6F4EF"></button>
-            <button type="button" data-c="teal" aria-label="Vert" style="background:#0F766E"></button>
-            <button type="button" data-c="coral" aria-label="Orange" style="background:#E5482B"></button>
-          </div>
-          <span class="af-sep"></span>
-          <div class="af-logo">
-            <span class="zone" id="af-zone"></span>
-            <label class="af-dock-btn">Ajouter mon logo<input type="file" id="af-fichier" accept="image/png,image/jpeg,image/webp"></label>
-            <button class="af-lien" type="button" id="af-retirer" hidden>Retirer</button>
-          </div>
-          <span class="af-sep"></span>
-          <span class="etat" id="af-etat" aria-live="polite"></span>
-          <a class="pilule contour-clair" id="pc-ouvrir" href="#" target="_blank" rel="noopener" hidden>Ouvrir la page</a>
-          <button class="pilule contour-clair" type="button" id="af-imprimer">Imprimer</button>
-          <button class="pilule coral" type="button" id="af-pdf">Télécharger en PDF</button>
-        </div>
       </div>
     </main>
 

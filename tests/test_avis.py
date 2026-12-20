@@ -51,3 +51,15 @@ def test_le_metier_ne_change_pas():
     assert r.status_code == 200 and r.json()["metier"] == moi["metier"]
     r = salon.put("/api/moi", json={"nom": "Nouveau nom", "ville": moi["ville"], "lien_avis_google": ""})
     assert r.status_code == 200 and r.json()["nom"] == "Nouveau nom" and r.json()["metier"] == moi["metier"]
+
+
+def test_modele_d_affiche():
+    from test_scenarios import nouveau_commerce
+    salon = nouveau_commerce()
+    a = salon.get("/api/affiche").json()
+    assert a["modele"] == "classique" and a["metier"] == "onglerie"
+    corps = {k: a[k] for k in ("couleur", "phrase", "phrase_perso", "recompense", "recompense_perso", "tampons")}
+    assert salon.put("/api/affiche", json={**corps, "modele": "telephone"}).json()["modele"] == "telephone"
+    # Sans « modele », on ne touche pas au modèle choisi.
+    assert salon.put("/api/affiche", json=corps).json()["modele"] == "telephone"
+    assert salon.put("/api/affiche", json={**corps, "modele": "poster"}).status_code == 422
