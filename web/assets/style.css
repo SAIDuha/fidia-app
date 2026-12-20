@@ -2115,3 +2115,12 @@ body.cl-page:has(.cl.t-coral) { background: var(--coral); }
   .af-cote:has(.af-pop:not([hidden])) .af-bloc:not(#af-bloc-texte) { display: none; }
   .af-cote:has(.af-pop:not([hidden])) #af-bloc-texte { border-top: 0; padding-top: 0; }
 }
+/* Colonne et affiche groupées au centre de l'écran */
+@media (min-width: 1101px) {
+  .afb { max-width: 1040px; gap: 56px; }
+}
+@media (min-width: 1101px) {
+  .afb { max-width: none; grid-template-columns: 300px auto; justify-content: center; gap: 64px; }
+  .afb .af-scene { justify-content: center; }
+  .afb .pc-scene { min-width: 360px; }
+}

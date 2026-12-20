@@ -184,13 +184,6 @@
             <button type="button" data-vue="affiche" aria-pressed="true">L'affiche</button>
             <button type="button" data-vue="page" aria-pressed="false">La page client</button>
           </div>
-          <div class="af-bloc" id="af-bloc-modele">
-            <p class="af-lab">Modèle</p>
-            <div class="af-modeles" id="af-modeles" role="group" aria-label="Modèle d'affiche">
-              <button type="button" data-m="classique" aria-pressed="true">Classique</button>
-              <button type="button" data-m="telephone" aria-pressed="false">Téléphone</button>
-            </div>
-          </div>
           <div class="af-bloc">
             <p class="af-lab" id="af-lab-couleur">Couleur</p>
             <div class="af-couleurs" id="af-couleurs" role="group" aria-labelledby="af-lab-couleur">
@@ -233,27 +226,8 @@
           <div class="pc-tel" aria-label="Aperçu de la page client"><div class="cl apercu" id="pc-apercu"></div></div>
         </div>
         <div class="af-scene" id="af-scene">
-          <article class="affiche t-ink" id="affiche" aria-label="Aperçu de votre affiche">
-            <div class="tete">
-              <img class="clogo" id="af-clogo" alt="" hidden>
-              <div><div class="k" id="af-k"></div><div class="n" id="af-nom"></div></div>
-            </div>
-            <p class="accroche af-zone-clic" id="af-accroche" role="button" tabindex="0" aria-haspopup="true" aria-controls="af-pop-phrase" aria-label="Changer la phrase"></p>
-            <div class="milieu">
-              <div class="qr">
-                <img id="af-qr" alt="QR code à scanner">
-                <span class="centre"><svg aria-hidden="true"><use href="#logo"/></svg></span>
-              </div>
-              <div class="coupon af-zone-clic" id="af-coupon" role="button" tabindex="0" aria-haspopup="true" aria-controls="af-pop-rec" aria-label="Changer la récompense"><b id="af-coupon-gros"></b><span id="af-coupon-detail"></span></div>
-            </div>
-            <div class="pied">
-              <span class="scan">Scannez avec l'appareil photo</span>
-              <span class="avec"><small>avec</small><svg aria-hidden="true"><use href="#logo"/></svg><span>fid<span class="ia">ia</span></span></span>
-            </div>
-          </article>
-
           <!-- Modèle « Téléphone » : dessiné à la taille A5 (740 × 1050), puis mis à l'échelle. -->
-          <article class="affiche2 t-coral" id="affiche2" aria-label="Aperçu de votre affiche" hidden>
+          <article class="affiche2 t-coral" id="affiche2" aria-label="Aperçu de votre affiche">
             <div class="a2">
               <div class="a2-fond"></div><div class="a2-motif" id="a2-motif"></div>
               <div class="a2-tete"><span class="a2-mono" id="a2-mono"></span><img class="a2-mono a2-logo" id="a2-logo" alt="" hidden><span class="a2-sep"></span><b id="a2-nom"></b></div>

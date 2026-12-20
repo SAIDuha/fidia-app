@@ -2760,8 +2760,6 @@
 
   function remplirEnTete() {
     document.getElementById('nom-commerce').textContent = commerce.nom;
-    document.getElementById('af-nom').textContent = commerce.nom;
-    document.getElementById('af-k').textContent = commerce.metier_libelle + (commerce.ville ? ' · ' + commerce.ville : '');
     var initiale = (commerce.nom.trim().charAt(0) || 'F').toUpperCase();
     document.getElementById('a2-nom').textContent = commerce.nom;
     document.getElementById('a2-tel-nom').textContent = commerce.nom;
@@ -3138,7 +3136,6 @@
 
   // ---------- Mon affiche ----------
 
-  var affiche = document.getElementById('affiche');
   var reglages = null;          // ce que renvoie /api/affiche
   var afficheChargee = false;
   var minuteurAffiche = null;
@@ -3146,46 +3143,14 @@
   function etatAffiche(texte) { document.getElementById('af-etat').textContent = texte; }
 
   function dessinerAffiche() {
-    affiche.className = 'affiche t-' + reglages.couleur;
     document.querySelectorAll('#af-couleurs button').forEach(function (b) {
       b.setAttribute('aria-pressed', b.dataset.c === reglages.couleur ? 'true' : 'false');
     });
-
-    // Phrase
-    var accroche = document.getElementById('af-accroche');
-    accroche.textContent = '';
-    var perso = document.getElementById('af-phrase-perso');
-    perso.hidden = reglages.phrase !== 'perso';
-    if (reglages.phrase === 'perso') {
-      accroche.textContent = reglages.phrase_perso || 'Votre phrase ici';
-    } else {
-      var ph = reglages.phrases.filter(function (x) { return x.code === reglages.phrase; })[0] || reglages.phrases[0];
-      accroche.append(ph.debut + ' ');
-      accroche.appendChild(el('em', '', ph.fin));
-    }
+    document.getElementById('af-phrase-perso').hidden = reglages.phrase !== 'perso';
     document.querySelectorAll('#af-phrases .af-phrase').forEach(function (b) {
       b.setAttribute('aria-pressed', b.dataset.p === reglages.phrase ? 'true' : 'false');
     });
-
-    // Récompense
-    var coupon = document.getElementById('af-coupon');
-    var champRec = document.getElementById('af-recompense-perso');
-    champRec.hidden = reglages.recompense !== 'perso';
-    coupon.hidden = false;
-    coupon.classList.toggle('vide', !reglages.recompense);
-    if (!reglages.recompense) {
-      document.getElementById('af-coupon-gros').textContent = '';
-      document.getElementById('af-coupon-detail').textContent = 'Ajouter une récompense';
-    } else if (reglages.recompense === 'perso') {
-      document.getElementById('af-coupon-gros').textContent = 'Offert';
-      document.getElementById('af-coupon-detail').textContent = reglages.recompense_perso || 'Votre récompense';
-    } else if (reglages.recompense) {
-      var rec = reglages.recompenses.filter(function (x) { return x.code === reglages.recompense; })[0];
-      if (rec) {
-        document.getElementById('af-coupon-gros').textContent = rec.code === 'dixieme' ? reglages.tampons + 'e' : rec.gros;
-        document.getElementById('af-coupon-detail').textContent = rec.detail;
-      }
-    }
+    document.getElementById('af-recompense-perso').hidden = reglages.recompense !== 'perso';
     document.querySelectorAll('#af-recompenses button').forEach(function (b) {
       b.setAttribute('aria-pressed', b.dataset.r === reglages.recompense ? 'true' : 'false');
     });
@@ -3268,14 +3233,7 @@
   }
 
   function dessinerAffiche2() {
-    var a2 = document.getElementById('affiche2');
-    var telephone = reglages.modele === 'telephone';
-    a2.className = 'affiche2 t-' + reglages.couleur;
-    a2.hidden = !telephone;
-    affiche.hidden = !!telephone;
-    document.querySelectorAll('#af-modeles button').forEach(function (b) {
-      b.setAttribute('aria-pressed', b.dataset.m === (reglages.modele || 'classique') ? 'true' : 'false');
-    });
+    document.getElementById('affiche2').className = 'affiche2 t-' + reglages.couleur;
     document.getElementById('a2-motif').style.backgroundImage = motifMetier(reglages.metier || commerce.metier, reglages.couleur === 'cream' ? '#14161A' : '#FFFFFF');
 
     // La phrase : le début en italique, la fin en très gros.
@@ -3300,7 +3258,7 @@
     liste.appendChild(ligneA2('sms', 'Un SMS quand un créneau se libère'));
     liste.appendChild(ligneA2('tel', 'Aucune appli à installer'));
 
-    if (telephone) requestAnimationFrame(ajusterAffiche2);
+    requestAnimationFrame(ajusterAffiche2);
   }
 
   // Taille : l'affiche remplit la place disponible ; le titre rétrécit s'il est long.
@@ -3308,7 +3266,8 @@
     var a2 = document.getElementById('affiche2');
     if (a2.hidden) return;
     var scene = document.getElementById('af-scene');
-    var k = Math.min((scene.clientHeight - 8) / 1050, (scene.clientWidth - 8) / 740, 1);
+    var place = document.querySelector('.afb').clientWidth - 300 - 64;   // la colonne de gauche et l'espace
+    var k = Math.min((scene.clientHeight - 8) / 1050, (place - 8) / 740, 1);
     if (window.innerWidth <= 1100) k = Math.min((scene.clientWidth - 8) / 740, .62);
     a2.style.setProperty('--k', Math.max(.3, k).toFixed(4));
     var boite = document.getElementById('a2-accroche');
@@ -3337,18 +3296,8 @@
     .observe(document.querySelector('.af-cote'), { attributes: true, subtree: true, attributeFilter: ['hidden'] });
   document.fonts && document.fonts.ready.then(function () { if (reglages) ajusterAffiche2(); });
 
-  document.querySelectorAll('#af-modeles button').forEach(function (b) {
-    b.addEventListener('click', function () {
-      reglages.modele = b.dataset.m;
-      fermerPop();
-      dessinerAffiche();
-      sauverAffiche();
-    });
-  });
-
   function dessinerLogo() {
     var zone = document.getElementById('af-zone');
-    var clogo = document.getElementById('af-clogo');
     zone.textContent = '';
     if (reglages.a_un_logo) {
       var src = '/api/affiche/logo?v=' + Date.now();
@@ -3356,14 +3305,10 @@
       img.src = src;
       img.alt = 'Votre logo';
       zone.appendChild(img);
-      clogo.src = src;
-      clogo.hidden = false;
       ['a2-logo', 'a2-m-logo'].forEach(function (id) { var i = document.getElementById(id); i.src = src; i.hidden = false; });
       document.getElementById('a2-mono').hidden = true;
       document.getElementById('a2-m').hidden = true;
     } else {
-      clogo.hidden = true;
-      clogo.removeAttribute('src');
       ['a2-logo', 'a2-m-logo'].forEach(function (id) { var i = document.getElementById(id); i.hidden = true; i.removeAttribute('src'); });
       document.getElementById('a2-mono').hidden = false;
       document.getElementById('a2-m').hidden = false;
@@ -3423,7 +3368,6 @@
       afficheChargee = true;
       document.getElementById('af-phrase-perso').value = reglages.phrase_perso;
       document.getElementById('af-recompense-perso').value = reglages.recompense_perso;
-      document.getElementById('af-qr').src = '/api/affiche/qr.svg';
       document.getElementById('a2-qr').src = '/api/affiche/qr.svg';
       document.getElementById('pc-ouvrir').href = reglages.lien_scan;
       construireChoix();
@@ -3443,7 +3387,6 @@
           method: 'PUT',
           body: {
             couleur: reglages.couleur,
-            modele: reglages.modele || 'classique',
             phrase: reglages.phrase,
             phrase_perso: reglages.phrase_perso,
             recompense: reglages.recompense,
@@ -3462,7 +3405,7 @@
 
   // On règle directement sur l'affiche : un clic sur la phrase ou la récompense ouvre ses choix à côté.
   var popOuvert = null;   // { zone, pop }
-  var POPS = { 'af-accroche': 'af-pop-phrase', 'af-coupon': 'af-pop-rec', 'a2-accroche': 'af-pop-phrase', 'a2-coupon': 'af-pop-rec' };
+  var POPS = { 'a2-accroche': 'af-pop-phrase', 'a2-coupon': 'af-pop-rec' };
 
   // L'aide est rangée dans la colonne de gauche : plus rien à placer.
   function placerAide() {}
@@ -3740,7 +3683,6 @@
       document.getElementById('af-aide').hidden = page;
       document.getElementById('pc-aide').hidden = !page;
       document.getElementById('af-lab-couleur').textContent = page ? 'Couleur de la carte' : 'Couleur';
-      document.getElementById('af-bloc-modele').hidden = page;
       fermerPop();
       fermerPcPop();
       if (page) dessinerPage(); else requestAnimationFrame(function () { placerAide(); ajusterAffiche2(); });
