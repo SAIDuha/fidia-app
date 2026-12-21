@@ -182,9 +182,10 @@ def diagnostic() -> dict:
     if mediane > 20:
         verdict = (f"Chaque aller-retour vers la base prend {mediane:.0f} ms : le serveur et la base sont loin "
                    f"l'un de l'autre. Le code seul prend {code_seul:.0f} ms.")
+    elif code_seul > 50:
+        verdict = f"La base répond vite ({mediane:.1f} ms), mais le code seul est lent ({code_seul:.0f} ms)."
     else:
-        verdict = (f"La base répond vite ({mediane:.1f} ms) : la lenteur vient du code "
-                   f"(code seul : {code_seul:.0f} ms).")
+        verdict = f"Tout va bien : la base répond en {mediane:.1f} ms et le code seul prend {code_seul:.0f} ms."
     return {
         "verdict": verdict,
         "code_seul_ms": round(code_seul, 1),

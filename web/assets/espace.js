@@ -61,12 +61,10 @@
   var popCliente = document.getElementById('cs-pop');
   var vueClientes = null;          // nombres par colonne et par mois
   var aujourdhui = null;
-  var agrandie = null;             // colonne agrandie, ou null
   var moisOuvert = null;           // dans « Plus tard » : '2027-01' ou '2027-05+'
   var pagesColonnes = {};
   var MOIS_COURTS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
   var JOURS_COURTS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
-  var HAUTEUR_PUCE = 52;
 
   var COLONNES = [
     { cle: 'aujourdhui', titre: "Aujourd'hui", sous: 'À relancer maintenant', sombre: true },
@@ -155,7 +153,11 @@
     if (!t) return;
     var o = vueClientes.origines || {};
     zone.classList.remove('cs-filtres');
-    if (!o.import && !o.main) { zone.textContent = nombreFr(t) + ' client' + (t > 1 ? 's' : ''); return; }
+    if (!o.import && !o.main) {
+      var c = vueClientes.colonnes;
+      zone.textContent = nombreFr(c.aujourdhui) + " à relancer aujourd'hui · " + nombreFr(c.semaine) + ' cette semaine';
+      return;
+    }
     zone.classList.add('cs-filtres');
     var morceaux = [[null, nombreFr(t) + ' client' + (t > 1 ? 's' : '')], ['affiche', nombreFr(o.affiche || 0) + " par l'affiche"]];
     if (o.import) morceaux.push(['import', nombreFr(o.import) + (o.import > 1 ? ' importés' : ' importé')]);
@@ -176,105 +178,157 @@
 
   function rechercheActive() { return document.getElementById('cs-q').value.trim().length >= 2; }
 
-  // ----- Les colonnes
+  // ----- Les onglets (Aujourd'hui, Cette semaine, Plus tard, Sans SMS) et la liste
+  // Ordinateur : une grande liste, autant de lignes que l'écran en montre, page par page.
+  // Téléphone : 4 tuiles avec les chiffres ; on en touche une pour voir ses clients, 20 par 20.
+  var ongletClients = 'aujourdhui';
+  var listeTel = false; // téléphone : la liste d'un onglet est ouverte
+  var HAUTEUR_LIGNE = 54;
+  var PHRASES = {
+    aujourdhui: "Fidia leur envoie le SMS aujourd'hui. Rien à faire.",
+    semaine: "Leur SMS part dans les 7 prochains jours, s'ils ne sont pas revenus avant.",
+    plus_tard: "Leur SMS partira plus tard, au bon moment pour chacun.",
+    sans: 'Pas de SMS pour eux : à relancer de vive voix quand ils passent.'
+  };
+  function estTel() { return window.matchMedia('(max-width: 700px)').matches; }
+
+  function majTitre() {
+    var h1 = document.getElementById('cs-h1');
+    h1.textContent = '';
+    var t = vueClientes ? vueClientes.total : 0;
+    var b = el('b');
+    if (t) b.append(nombreFr(t) + ' ', el('span', '', t > 1 ? 'fidèles.' : 'fidèle.'));
+    else b.append('arrivent ', el('span', '', 'bientôt.'));
+    h1.append(el('em', '', 'Vos clients,'), ' ', b);
+  }
+
+  function montrerOutils(oui) {
+    document.querySelectorAll('#cs .cs-outils:not(#cs-imp-outils)').forEach(function (x) { x.hidden = !oui; });
+  }
+
+  function dessinerOnglets(actif) {
+    var zone = document.getElementById('cs-onglets');
+    zone.textContent = '';
+    COLONNES.forEach(function (def) {
+      var b = el('button', def.cle === actif ? 'on' : '');
+      b.type = 'button';
+      b.setAttribute('aria-pressed', def.cle === actif ? 'true' : 'false');
+      b.append(def.titre, el('b', '', nombreFr(vueClientes ? vueClientes.colonnes[def.cle] : 0)));
+      b.addEventListener('click', function () { choisirOnglet(def.cle); });
+      zone.appendChild(b);
+    });
+  }
+
+  function choisirOnglet(cle) {
+    ongletClients = cle;
+    pagesColonnes[cle] = 0;
+    moisOuvert = null;
+    if (filtre || rechercheActive() || vueAjouts) {
+      if (vueAjouts) fermerAjouts(true);
+      filtre = null;
+      champRecherche.value = '';
+      champRecherche.placeholder = 'Prénom ou numéro';
+      document.getElementById('cs-effacer').hidden = true;
+    }
+    listeTel = estTel();
+    dessinerColonnes();
+    if (listeTel) window.scrollTo(0, 0);
+  }
+
   function dessinerColonnes() {
     fermerFiche();
+    majTitre();
     majTotal();
     var vide = vueClientes.total === 0;
     document.getElementById('cs-vide').hidden = !vide;
     document.getElementById('cs-recherche').hidden = true;
     colonnesClientes.hidden = vide;
     colonnesClientes.textContent = '';
-    if (vide) return;
-    colonnesClientes.style.gridTemplateColumns = COLONNES.map(function (d) {
-      return !agrandie ? 'minmax(0, 1fr)' : d.cle === agrandie ? 'minmax(0, 1fr)' : '64px';
-    }).join(' ');
+    dessinerOnglets(ongletClients);
+    var tuiles = estTel() && !listeTel;
+    cs.classList.toggle('tel-tuiles', tuiles);
+    cs.classList.toggle('tel-liste', estTel() && listeTel);
+    if (!vide) {
+      if (tuiles) dessinerTuiles();
+      else dessinerListeClients();
+    }
+    caleBandeClients();
+  }
 
+  // Téléphone : les 4 chiffres, puis les derniers passés aujourd'hui.
+  function dessinerTuiles() {
+    var grille = el('div', 'cs-tuiles-tel');
+    var SOUS = { aujourdhui: "SMS aujourd'hui", semaine: 'SMS dans 1 à 7 jours', plus_tard: 'les mois suivants', sans: 'à relancer de vive voix' };
     COLONNES.forEach(function (def) {
-      var nombre = vueClientes.colonnes[def.cle];
-      if (agrandie && agrandie !== def.cle) {
-        // Colonne repliée : une bande fine, on clique pour l'agrandir à son tour.
-        var bande = el('button', 'cs-col cs-bande' + (def.sombre ? ' sombre' : ''));
-        bande.type = 'button';
-        bande.setAttribute('aria-label', 'Agrandir ' + def.titre + ', ' + nombre + ' clients');
-        bande.append(el('span', 'nb', nombreFr(nombre)), el('span', 'vertical', def.titre));
-        bande.addEventListener('click', function () { agrandir(def.cle); });
-        colonnesClientes.appendChild(bande);
-        return;
-      }
-      var col = el('section', 'cs-col' + (def.sombre ? ' sombre' : '') + (agrandie ? ' grande' : ''));
-      var h = el('h2');
-      var titre = el('button', 'cs-titre');
-      titre.type = 'button';
-      titre.append(def.titre, el('em', '', agrandie ? 'Réduire' : 'Agrandir'));
-      titre.addEventListener('click', function () { agrandir(agrandie ? null : def.cle); });
-      h.append(titre, el('span', '', nombreFr(nombre)));
-      var sous = def.sous;
-      if (def.cle === 'plus_tard' && moisOuvert) sous = libelleMoisOuvert();
-      col.append(h, el('p', 'cs-sous', sous));
-      var puces = el('div', 'cs-puces');
-      var pied = el('div', 'cs-pied');
-      col.append(puces, pied);
-      colonnesClientes.appendChild(col);
-      if (def.cle === 'plus_tard' && !moisOuvert) remplirMois(puces);
-      else remplirColonne(def, puces, pied);
-    });
-  }
-
-  function agrandir(cle) {
-    agrandie = cle;
-    pagesColonnes = {};
-    dessinerColonnes();
-  }
-
-  // « Plus tard » : les mois, puis les clientes du mois choisi.
-  function moisAffiches() {
-    var m = vueClientes.mois.slice();
-    var max = agrandie === 'plus_tard' ? 12 : 5;
-    if (m.length > max) {
-      var reste = m.slice(max - 1);
-      m = m.slice(0, max - 1);
-      m.push({ cle: reste[0].cle + '+', libelle: 'Ensuite', nombre: reste.reduce(function (t, x) { return t + x.nombre; }, 0) });
-    }
-    return m;
-  }
-  function libelleMoisOuvert() {
-    var m = moisAffiches().filter(function (x) { return x.cle === moisOuvert; })[0];
-    return m ? (m.libelle === 'Ensuite' ? 'Ensuite' : 'En ' + m.libelle.toLowerCase()) : '';
-  }
-  function remplirMois(puces) {
-    var liste = moisAffiches();
-    puces.classList.toggle('grille-mois', agrandie === 'plus_tard');
-    if (!liste.length) { puces.appendChild(el('p', 'cs-rien', "Personne pour l'instant.")); return; }
-    var max = Math.max.apply(null, liste.map(function (m) { return m.nombre; }));
-    liste.forEach(function (m) {
-      var b = el('button', 'cs-mois');
+      var b = el('button', 'cs-tt' + (def.cle === 'aujourdhui' ? ' chaud' : ''));
       b.type = 'button';
-      var g = el('span', 'g');
-      var barre = el('i');
-      var plein = el('u');
-      plein.style.width = Math.max(4, m.nombre / max * 100) + '%';
-      barre.appendChild(plein);
-      g.append(el('b', '', m.libelle), barre);
-      b.append(g, el('span', 'nb', nombreFr(m.nombre)));
-      b.addEventListener('click', function () { moisOuvert = m.cle; pagesColonnes.plus_tard = 0; dessinerColonnes(); });
-      puces.appendChild(b);
+      b.append(el('b', '', nombreFr(vueClientes.colonnes[def.cle])), el('span', '', def.titre), el('small', '', SOUS[def.cle]));
+      b.addEventListener('click', function () { choisirOnglet(def.cle); });
+      grille.appendChild(b);
     });
+    colonnesClientes.appendChild(grille);
+    var jour = TDB.cache && TDB.cache[TDB.periode] && TDB.cache[TDB.periode].jour;
+    var passes = jour ? jour.evenements.filter(function (e) { return e.sorte === 'passage' || e.sorte === 'retour'; }).slice(0, 3) : [];
+    if (passes.length) {
+      var bloc = el('div', 'cs-passes');
+      bloc.appendChild(el('p', 'k', "Passés aujourd'hui"));
+      passes.forEach(function (e) {
+        var l = el('div', 'cs-passe');
+        var txt = el('span', 'txt');
+        txt.append(el('b', '', e.prenom), el('small', '', e.texte.replace(/^.*· /, '')));
+        l.append(el('span', 'cs-ini', e.prenom.charAt(0).toUpperCase()), txt, el('span', 'cs-etiq vert', e.heure.replace(':', ' h ')));
+        bloc.appendChild(l);
+      });
+      colonnesClientes.appendChild(bloc);
+    }
   }
 
-  // Une page de clientes : autant que la colonne peut en montrer sans défiler.
-  async function remplirColonne(def, puces, pied) {
-    var colonnesGrille = agrandie === def.cle ? 4 : 1;
-    puces.classList.toggle('grille', colonnesGrille > 1);
-    if (def.cle === 'plus_tard') {
-      var retour = el('button', 'cs-retour', 'Tous les mois');
+  function petitsTampons(c) {
+    var span = el('span', 'cs-points');
+    var n = Math.min(c.tampons_total || 10, 12);
+    var rang = el('span', 'p');
+    for (var i = 0; i < n; i++) rang.appendChild(el('i', i < c.tampons ? 'on' : ''));
+    span.append(rang, el('small', '', c.tampons + '/' + c.tampons_total));
+    return span;
+  }
+
+  function dessinerListeClients() {
+    var def = COLONNES.filter(function (d) { return d.cle === ongletClients; })[0];
+    var tel = estTel();
+    if (tel) {
+      var tete = el('div', 'cs-l-tete');
+      var retour = el('button', 'cs-l-retour', 'Retour');
       retour.type = 'button';
-      retour.addEventListener('click', function () { moisOuvert = null; dessinerColonnes(); });
-      puces.parentElement.insertBefore(retour, puces);
+      retour.addEventListener('click', function () { listeTel = false; dessinerColonnes(); window.scrollTo(0, 0); });
+      var t = el('div');
+      t.append(el('b', '', def.titre + ' · ' + nombreFr(vueClientes.colonnes[def.cle])), el('small', '', PHRASES[def.cle]));
+      tete.append(retour, t);
+      colonnesClientes.appendChild(tete);
     }
-    var lignesVisibles = Math.max(3, Math.floor((puces.clientHeight - 36 + 8) / HAUTEUR_PUCE));
-    var par = lignesVisibles * colonnesGrille;
-    var page = pagesColonnes[def.cle] || 0;
+    if (def.cle === 'plus_tard' && vueClientes.mois.length) {
+      var puces = el('div', 'cs-mois-puces');
+      [{ cle: null, libelle: 'Tous', nombre: vueClientes.colonnes.plus_tard }].concat(moisAffiches()).forEach(function (m) {
+        var b = el('button', (moisOuvert || null) === m.cle ? 'on' : '');
+        b.type = 'button';
+        b.append(m.libelle, el('b', '', nombreFr(m.nombre)));
+        b.addEventListener('click', function () { moisOuvert = m.cle; pagesColonnes.plus_tard = 0; dessinerColonnes(); });
+        puces.appendChild(b);
+      });
+      colonnesClientes.appendChild(puces);
+    }
+    if (!tel) {
+      var entete = el('div', 'cs-ligne cs-entete');
+      ['Client', 'Dernière visite', 'Prestation', 'Carte', def.cle === 'sans' ? 'SMS' : 'Relance'].forEach(function (x) { entete.appendChild(el('span', '', x)); });
+      colonnesClientes.appendChild(entete);
+    }
+    var lignes = el('div', 'cs-lignes');
+    var pied = el('div', 'cs-pied cs-l-pied');
+    colonnesClientes.append(lignes, pied);
+    var par = tel ? 20 : Math.max(3, Math.floor(lignes.clientHeight / HAUTEUR_LIGNE));
+    chargerPage(def, lignes, pied, par, pagesColonnes[def.cle] || 0, tel);
+  }
+
+  async function chargerPage(def, lignes, pied, par, page, ajouter) {
     var adresse = '/api/clients/liste?colonne=' + def.cle + '&page=' + page + '&par=' + par +
       (def.cle === 'plus_tard' && moisOuvert ? '&mois=' + encodeURIComponent(moisOuvert) : '');
     try {
@@ -283,42 +337,77 @@
       if (!sortirSiDeconnecte(err)) Fidia.toast(err.message);
       return;
     }
-    puces.textContent = '';
+    if (!lignes.isConnected) return; // l'écran a changé pendant le chargement
+    if (!ajouter || page === 0) lignes.textContent = '';
     pied.textContent = '';
-    if (!r.clients.length) {
-      puces.appendChild(el('p', 'cs-rien', def.cle === 'aujourdhui' ? "Personne à relancer aujourd'hui." : "Personne pour l'instant."));
+    if (!r.clients.length && page === 0) {
+      lignes.appendChild(el('p', 'cs-rien', def.cle === 'aujourdhui' ? "Personne à relancer aujourd'hui." : "Personne pour l'instant."));
       return;
     }
     r.clients.forEach(function (c) {
-      var b = el('button', 'cs-puce');
+      var b = el('button', 'cs-ligne');
       b.type = 'button';
-      var detail = quandSms(c);
-      if (colonnesGrille > 1) detail += ' · ' + (c.derniere_prestation || '—') + ' · ' + c.tampons + '/' + c.tampons_total;
-      if (colonnesGrille > 1) {
-        var txt = el('span', 'txt');
-        txt.append(el('b', '', nomCourt(c)), el('small', '', detail));
-        b.append(pastille(c), txt);
-      } else {
-        b.append(pastille(c), el('b', '', nomCourt(c)), el('small', '', detail));
-      }
+      var nom = el('span', 'cs-l-nom');
+      var txt = el('span', 'txt');
+      txt.append(el('b', '', nomCourt(c)), el('small', 'cs-l-mob', (c.derniere_prestation || 'Pas encore de visite') + (c.derniere_visite ? ' · ' + dateCourteFr(c.derniere_visite) : '')));
+      nom.append(pastille(c, 'moyen'), txt);
+      var etat = quandSms(c);
+      var classe = /retard/.test(etat) || etat === "aujourd'hui" ? ' rouge' : etat === 'STOP' ? ' gris' : '';
+      var tag = el('span', 'cs-etiq' + classe, estTel() ? etat.replace('en retard de ', '') : etat);
+      var etatCell = el('span', 'cs-l-etat');
+      etatCell.appendChild(tag);
+      b.append(nom, el('span', 'cs-l-c', c.derniere_visite ? dateCourteFr(c.derniere_visite) : '—'),
+        el('span', 'cs-l-c', c.derniere_prestation || '—'), petitsTampons(c), etatCell);
       b.addEventListener('click', function (e) { e.stopPropagation(); ouvrirFiche(c.id, b); });
-      puces.appendChild(b);
+      lignes.appendChild(b);
     });
+    if (ajouter) {
+      if (page < r.pages - 1) {
+        var plus = el('button', 'cs-plus', 'Voir les ' + Math.min(par, r.total - (page + 1) * par) + ' suivants');
+        plus.type = 'button';
+        plus.addEventListener('click', function () { pagesColonnes[def.cle] = page + 1; chargerPage(def, lignes, pied, par, page + 1, true); });
+        pied.appendChild(plus);
+      }
+      return;
+    }
+    pied.appendChild(el('span', 'cs-l-phrase', PHRASES[def.cle]));
     if (r.pages > 1) {
-      var prec = el('button', '', 'Précédentes');
-      var suiv = el('button', '', 'Suivantes');
+      var nav = el('span', 'cs-l-nav');
+      var prec = el('button', '', 'Précédents');
+      var suiv = el('button', '', 'Suivants');
       prec.type = suiv.type = 'button';
       prec.disabled = page === 0;
       suiv.disabled = page >= r.pages - 1;
-      prec.addEventListener('click', function () { pagesColonnes[def.cle] = page - 1; remplirColonne(def, viderPuces(puces), pied); });
-      suiv.addEventListener('click', function () { pagesColonnes[def.cle] = page + 1; remplirColonne(def, viderPuces(puces), pied); });
-      pied.append(prec, el('span', '', (page + 1) + ' / ' + r.pages), suiv);
+      prec.addEventListener('click', function () { pagesColonnes[def.cle] = page - 1; chargerPage(def, lignes, pied, par, page - 1, false); });
+      suiv.addEventListener('click', function () { pagesColonnes[def.cle] = page + 1; chargerPage(def, lignes, pied, par, page + 1, false); });
+      nav.append(prec, el('span', '', (page + 1) + ' / ' + r.pages), suiv);
+      pied.appendChild(nav);
     }
   }
-  function viderPuces(puces) {
-    var retour = puces.parentElement.querySelector('.cs-retour');
-    if (retour) retour.remove();
-    return puces;
+
+  // « Plus tard » : les mois (les derniers regroupés dans « Ensuite »).
+  function moisAffiches() {
+    var m = vueClientes.mois.slice();
+    var max = 6;
+    if (m.length > max) {
+      var reste = m.slice(max - 1);
+      m = m.slice(0, max - 1);
+      m.push({ cle: reste[0].cle + '+', libelle: 'Ensuite', nombre: reste.reduce(function (t, x) { return t + x.nombre; }, 0) });
+    }
+    return m;
+  }
+
+  // La bande orange descend jusqu'au milieu de la liste (ou des tuiles sur téléphone).
+  function caleBandeClients() {
+    var o = document.querySelector('.cp-orange');
+    if (!o || document.getElementById('vue-clientes').hidden) return;
+    requestAnimationFrame(function () {
+      var cible = estTel() ? (cs.querySelector('.cs-tuiles-tel') || colonnesClientes) : document.getElementById('cs-liste');
+      if (!cible || !cible.offsetParent) cible = cs.querySelector('.cs-haut');
+      var r = cible.getBoundingClientRect();
+      var bas = (cible.classList.contains('cs-haut') ? r.bottom + 30 : r.top + (estTel() ? 90 : 70)) + window.scrollY;
+      o.style.height = Math.round(bas) + 'px';
+    });
   }
 
   // ----- La fiche d'une cliente (petite à côté d'un prénom, grande dans la recherche)
@@ -608,7 +697,8 @@
     var zone = cs.getBoundingClientRect();
     var r = ancre.getBoundingClientRect();
     var gauche = r.right - zone.left + 12;
-    if (gauche + popCliente.offsetWidth > zone.width) gauche = r.left - zone.left - popCliente.offsetWidth - 12;
+    if (r.width > zone.width * .5) gauche = zone.width - popCliente.offsetWidth - 40; // une ligne de la liste : la fiche à droite
+    else if (gauche + popCliente.offsetWidth > zone.width) gauche = r.left - zone.left - popCliente.offsetWidth - 12;
     popCliente.style.left = Math.max(0, gauche) + 'px';
     popCliente.style.top = Math.max(0, Math.min(r.top - zone.top - 100, zone.height - popCliente.offsetHeight)) + 'px';
   }
@@ -617,8 +707,14 @@
     if (!popCliente.hidden && e.composedPath().indexOf(popCliente) === -1) fermerFiche();
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { fermerFiche(); document.getElementById('cs-verdict').hidden = true; } });
+  var largeurClients = window.innerWidth;
   window.addEventListener('resize', function () {
-    if (!document.getElementById('vue-clientes').hidden && vueClientes && !imp && !filtre && !vueAjouts && !rechercheActive()) dessinerColonnes();
+    if (document.getElementById('vue-clientes').hidden || !vueClientes) return;
+    if (!imp && !filtre && !vueAjouts && !rechercheActive()) {
+      if (estTel() !== (largeurClients <= 700)) listeTel = false;
+      dessinerColonnes();
+    } else caleBandeClients();
+    largeurClients = window.innerWidth;
   });
   document.getElementById('cs-vers-affiche').addEventListener('click', function () { ouvrir('affiche'); });
 
@@ -662,6 +758,9 @@
     colonnesClientes.hidden = true;
     document.getElementById('cs-vide').hidden = true;
     document.getElementById('cs-recherche').hidden = false;
+    dessinerOnglets(null);
+    cs.classList.remove('tel-tuiles', 'tel-liste');
+    caleBandeClients();
     if (!choisieRecherche && resultats.length) choisieRecherche = resultats[0].id;
     dessinerTrouvees(q);
     afficherGrandeFiche();
@@ -752,6 +851,9 @@
     colonnesClientes.hidden = true;
     document.getElementById('cs-vide').hidden = true;
     document.getElementById('cs-recherche').hidden = false;
+    dessinerOnglets(null);
+    cs.classList.remove('tel-tuiles', 'tel-liste');
+    caleBandeClients();
     var zone = document.getElementById('cs-resultats');
     var par = Math.max(3, Math.floor((zone.clientHeight - 84) / 76));
     var q = champRecherche.value.trim();
@@ -812,17 +914,20 @@
     vueAjouts = true;
     filtre = null;
     champRecherche.value = '';
-    champRecherche.placeholder = 'Rechercher un prénom ou un numéro';
+    champRecherche.placeholder = 'Prénom ou numéro';
     document.getElementById('cs-effacer').hidden = true;
     ajoutChoisi = null;
     fermerFiche();
     var h1 = document.getElementById('cs-h1');
     h1.textContent = '';
-    h1.append('Mes ', el('em', '', 'ajouts.'));
+    var bMes = el('b');
+    bMes.append('Mes ', el('span', '', 'ajouts.'));
+    h1.append(el('em', '', 'Vos clients,'), ' ', bMes);
+    dessinerOnglets(null);
     var total = document.getElementById('cs-total');
     total.classList.remove('cs-filtres');
     total.textContent = 'Chaque fichier importé, et chaque liste tapée à la main.';
-    document.querySelector('#cs .cs-outils').hidden = true;
+    montrerOutils(false);
     outilsImport.textContent = '';
     var retour = el('button', 'pilule', 'Revenir aux clients');
     var ajouter = el('button', 'pilule', 'Ajouter des clients');
@@ -838,10 +943,8 @@
     vueAjouts = false;
     outilsImport.hidden = true;
     outilsImport.textContent = '';
-    document.querySelector('#cs .cs-outils').hidden = false;
-    var h1 = document.getElementById('cs-h1');
-    h1.textContent = '';
-    h1.append('Qui revient ', el('em', '', 'quand.'));
+    montrerOutils(true);
+    majTitre();
     if (!sansRecharger) chargerClientes();
   }
 
@@ -849,6 +952,8 @@
     colonnesClientes.hidden = true;
     document.getElementById('cs-vide').hidden = true;
     document.getElementById('cs-recherche').hidden = false;
+    cs.classList.remove('tel-tuiles', 'tel-liste');
+    caleBandeClients();
     try {
       var r = await Fidia.api('/api/import/ajouts');
     } catch (err) {
@@ -976,8 +1081,11 @@
   function enteteImport(titre, sous, droite) {
     var h1 = document.getElementById('cs-h1');
     h1.textContent = '';
-    h1.append(titre[0], el('em', '', titre[1]));
+    var bImp = el('b');
+    bImp.appendChild(el('span', '', titre[1]));
+    h1.append(el('em', '', titre[0].trim()), ' ', bImp);
     document.getElementById('cs-total').textContent = sous;
+    caleBandeClients();
     outilsImport.textContent = '';
     if (droite) outilsImport.appendChild(droite);
   }
@@ -988,7 +1096,7 @@
     filtre = null;
     imp = { main: [] };
     cs.classList.add('en-import');
-    document.querySelector('#cs .cs-outils').hidden = true;
+    montrerOutils(false);
     outilsImport.hidden = false;
     ['cs-colonnes', 'cs-recherche', 'cs-vide', 'cs-verdict'].forEach(function (id) { document.getElementById(id).hidden = true; });
     zoneImport.hidden = false;
@@ -998,14 +1106,12 @@
   function fermerImport() {
     imp = null;
     cs.classList.remove('en-import');
-    champRecherche.placeholder = 'Rechercher un prénom ou un numéro';
+    champRecherche.placeholder = 'Prénom ou numéro';
     zoneImport.hidden = true;
     zoneImport.textContent = '';
     outilsImport.hidden = true;
-    document.querySelector('#cs .cs-outils').hidden = false;
-    var h1 = document.getElementById('cs-h1');
-    h1.textContent = '';
-    h1.append('Qui revient ', el('em', '', 'quand.'));
+    montrerOutils(true);
+    majTitre();
     champRecherche.value = '';
     document.getElementById('cs-effacer').hidden = true;
     chargerClientes();
@@ -1579,7 +1685,9 @@
     if (nom === 'messages') chargerMessages();
     if (nom === 'agenda') chargerAgenda();
     if (nom === 'comptoir' && TDB.r) chargerComptoir();
-    document.body.classList.toggle('sur-comptoir', nom === 'comptoir');
+    document.body.classList.toggle('sur-comptoir', nom === 'comptoir' || nom === 'clientes');
+    document.body.classList.toggle('sur-clients', nom === 'clientes');
+    if (nom === 'clientes') { listeTel = false; caleBandeClients(); }
   }
 
   document.querySelectorAll('#cm-seg button').forEach(function (b) {

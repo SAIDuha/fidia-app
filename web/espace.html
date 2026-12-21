@@ -100,39 +100,46 @@
     <main class="cpt-vue" id="vue-clientes" role="tabpanel" aria-labelledby="tab-clientes" hidden>
       <div class="cs" id="cs">
         <div class="cs-haut">
-          <div>
-            <h1 class="display" id="cs-h1">Qui revient <em>quand.</em></h1>
+          <div class="cs-titre-bloc">
+            <h1 class="cs-h1" id="cs-h1"><em>Vos clients,</em> <b>&nbsp;</b></h1>
             <p class="cs-total" id="cs-total"></p>
           </div>
-          <div class="cs-outils">
-            <label class="cs-cherche">
-              <span class="sr-only">Rechercher un client</span>
-              <input id="cs-q" type="search" placeholder="Rechercher un prénom ou un numéro" autocomplete="off" spellcheck="false">
-              <button type="button" id="cs-effacer" hidden>Effacer</button>
-            </label>
+          <div class="cs-outils cs-outils-haut">
             <form class="cs-code" id="cs-code" autocomplete="off">
-              <label for="cs-code-champ">Code</label>
+              <label for="cs-code-champ">Code client</label>
               <input id="cs-code-champ" maxlength="4" placeholder="K7P2" spellcheck="false">
               <button class="pilule sombre" type="submit">Vérifier</button>
             </form>
-            <button class="pilule cs-ajouter" type="button" id="cs-ajouter">Ajouter des clients</button>
           </div>
           <div class="cs-outils" id="cs-imp-outils" hidden></div>
         </div>
         <div class="cs-verdict" id="cs-verdict" role="status" hidden></div>
-        <div class="cs-colonnes" id="cs-colonnes"></div>
-        <div class="cs-recherche" id="cs-recherche" hidden>
-          <div class="cs-resultats" id="cs-resultats"></div>
-          <div class="cs-grande-fiche" id="cs-grande-fiche"></div>
-        </div>
-        <div class="cs-vide" id="cs-vide" hidden>
-          <b>Aucun client pour l'instant.</b>
-          <span>Posez votre affiche sur le comptoir : chaque client qui scanne apparaît ici, avec le jour où Fidia le relancera. Vous avez déjà une liste ? Ajoutez-la.</span>
-          <span class="cs-vide-actions">
-            <button class="pilule coral" type="button" id="cs-vers-affiche">Voir mon affiche</button>
-            <button class="pilule" type="button" id="cs-vide-ajouter">Ajouter mes clients</button>
-          </span>
-        </div>
+        <section class="cs-liste" id="cs-liste">
+          <div class="cs-barre">
+            <div class="cs-onglets" id="cs-onglets" role="group" aria-label="Quand Fidia les relance"></div>
+            <div class="cs-outils cs-outils-barre">
+              <label class="cs-cherche">
+                <span class="sr-only">Rechercher un client</span>
+                <input id="cs-q" type="search" placeholder="Prénom ou numéro" autocomplete="off" spellcheck="false">
+                <button type="button" id="cs-effacer" hidden>Effacer</button>
+              </label>
+              <button class="pilule cs-ajouter" type="button" id="cs-ajouter">Ajouter des clients</button>
+            </div>
+          </div>
+          <div class="cs-colonnes" id="cs-colonnes"></div>
+          <div class="cs-recherche" id="cs-recherche" hidden>
+            <div class="cs-resultats" id="cs-resultats"></div>
+            <div class="cs-grande-fiche" id="cs-grande-fiche"></div>
+          </div>
+          <div class="cs-vide" id="cs-vide" hidden>
+            <b>Aucun client pour l'instant.</b>
+            <span>Posez votre affiche sur le comptoir : chaque client qui scanne apparaît ici, avec le jour où Fidia le relancera. Vous avez déjà une liste ? Ajoutez-la.</span>
+            <span class="cs-vide-actions">
+              <button class="pilule coral" type="button" id="cs-vers-affiche">Voir mon affiche</button>
+              <button class="pilule" type="button" id="cs-vide-ajouter">Ajouter mes clients</button>
+            </span>
+          </div>
+        </section>
         <div class="cs-import" id="cs-import" hidden></div>
         <div class="cs-pop" id="cs-pop" role="dialog" aria-label="Fiche client" hidden></div>
       </div>

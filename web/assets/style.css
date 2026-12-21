@@ -2483,3 +2483,149 @@ body.sur-comptoir #sortir { color: var(--ink); }
   .cp-titre em { padding-right: 96px; }
 }
 @media (max-width: 700px) { .cp-3d { top: 2px; } }
+
+/* ---------- Clients : bande orange, onglets et grande liste ---------- */
+body.sur-clients .cp-orange { height: 300px; }
+#vue-clientes .cs { gap: 0; padding-top: 0; }
+#vue-clientes .cs-haut { align-items: flex-end; padding: clamp(4px, 1.4vh, 14px) clamp(0px, 2.4vw, 32px) 0; }
+#vue-clientes .cs-h1 { margin: 0; color: #FFFFFF; font-size: inherit; letter-spacing: 0; }
+#vue-clientes .cs-h1 em { display: block; font: italic 500 clamp(21px, 3.2vh, 28px)/1.1 Lora, Georgia, serif; color: #FFFFFF; }
+#vue-clientes .cs-h1 b { display: block; margin-top: 4px; font: 800 clamp(46px, 8.6vh, 76px)/.95 Inter, var(--font-display); letter-spacing: -.05em; }
+#vue-clientes .cs-h1 b span { color: #FFC9BA; }
+#vue-clientes .cs-total { margin-top: 10px; color: #FFE1D8; font-weight: 500; font-size: clamp(13px, 1.9vh, 15px); }
+#vue-clientes .cs-total button { color: #FFFFFF; }
+#vue-clientes .cs-total button.on { background: #FFFFFF; color: var(--ink); }
+#vue-clientes .cs-code { background: rgba(0, 0, 0, .14); border: 0; padding-left: 18px; }
+#vue-clientes .cs-code label { color: #FFFFFF; }
+#vue-clientes .cs-code input { color: #FFFFFF; }
+#vue-clientes .cs-code input::placeholder { color: rgba(255, 255, 255, .5); }
+#vue-clientes .cs-code .pilule { background: #FFFFFF; color: var(--ink); border-color: #FFFFFF; }
+#vue-clientes #cs-imp-outils .pilule { background: #FFFFFF; border-color: #FFFFFF; color: var(--ink); }
+#vue-clientes .cs-verdict { top: 150px; }
+
+.cs-liste { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-top: clamp(18px, 3.2vh, 30px); padding: 18px 24px 16px;
+  border-radius: 26px; background: #FFFFFF; box-shadow: 0 24px 50px -30px rgba(20, 22, 26, .35); }
+.cs.en-import .cs-liste { display: none; }
+.cs-barre { flex: none; display: flex; justify-content: space-between; align-items: center; gap: 14px; padding-bottom: 14px; border-bottom: 1px solid #EFEBE3; }
+.cs-barre .cs-outils[hidden] { display: none; }
+.cs-onglets { display: flex; gap: 4px; }
+.cs-onglets button { display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px; border: 0; border-radius: 999px; background: none;
+  font: 700 14px Inter, var(--font-body); color: #6A6D72; cursor: pointer; white-space: nowrap; }
+.cs-onglets button b { padding: 2px 8px; border-radius: 999px; background: #F3EFE8; font-size: 12px; color: #6A6D72; }
+.cs-onglets button:hover { color: var(--ink); }
+.cs-onglets button.on { background: var(--ink); color: #FFFFFF; }
+.cs-onglets button.on b { background: var(--coral); color: #FFFFFF; }
+.cs-liste .cs-cherche { height: 46px; background: var(--cream); border: 0; width: min(300px, 22vw); }
+.cs-liste .cs-ajouter { min-height: 46px; background: var(--cream); border: 0; }
+
+#cs-colonnes { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0; }
+#cs-colonnes[hidden] { display: none; }
+.cs-ligne { display: grid; grid-template-columns: 2.2fr 1.1fr 1.4fr 1.5fr 1.3fr; align-items: center; gap: 14px; width: 100%; height: 54px; padding: 0 10px;
+  border: 0; border-top: 1px solid #F3F0EA; background: none; color: var(--ink); text-align: left; font: 500 14px Inter, var(--font-body); cursor: pointer; }
+.cs-lignes .cs-ligne:first-child { border-top: 0; }
+.cs-lignes .cs-ligne:hover { background: #FAF8F4; border-radius: 14px; }
+.cs-entete { height: 42px; cursor: default; border: 0; font: 700 11px Inter, var(--font-body); letter-spacing: .08em; text-transform: uppercase; color: #6A6D72; }
+.cs-lignes { flex: 1; min-height: 0; overflow: hidden; }
+.cs-l-nom { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.cs-l-nom .txt { min-width: 0; display: flex; flex-direction: column; }
+.cs-l-nom b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 15px Inter, var(--font-body); }
+.cs-l-mob { display: none; }
+.cs-l-c { color: #3A3E45; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-points { display: inline-flex; align-items: center; gap: 8px; }
+.cs-points .p { display: inline-flex; gap: 3px; }
+.cs-points i { width: 9px; height: 9px; border-radius: 50%; background: #EDE8DF; }
+.cs-points i.on { background: var(--coral); }
+.cs-points small { font-size: 12px; font-weight: 600; color: #6A6D72; }
+.cs-etiq { display: inline-block; padding: 4px 10px; border-radius: 999px; background: #F3EFE8; font: 600 12px Inter, var(--font-body); color: #6A6D72; white-space: nowrap; }
+.cs-etiq.rouge { background: #FDE7E1; color: #C2381F; }
+.cs-etiq.vert { background: #DDF3EF; color: var(--teal); }
+.cs-l-pied { padding-top: 10px; border-top: 1px solid #F3F0EA; }
+.cs-l-phrase { font-size: 13px; color: #6A6D72; }
+.cs-l-nav { display: inline-flex; align-items: center; gap: 10px; }
+.cs-mois-puces { flex: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 0 4px; }
+.cs-mois-puces button { display: inline-flex; gap: 6px; align-items: center; padding: 6px 12px; border: 0; border-radius: 999px; background: var(--cream);
+  font: 600 13px Inter, var(--font-body); color: var(--ink); cursor: pointer; }
+.cs-mois-puces button b { color: #6A6D72; font-weight: 700; }
+.cs-mois-puces button.on { background: var(--ink); color: #FFFFFF; }
+.cs-mois-puces button.on b { color: #FFC9BA; }
+.cs-liste .cs-recherche { margin-top: 14px; }
+.cs-liste .cs-vide { padding: 20px; }
+.cs-tuiles-tel, .cs-passes, .cs-l-tete, .cs-plus { display: none; }
+
+@media (min-width: 701px) and (max-height: 760px) {
+  .cs-liste { padding: 14px 20px 12px; }
+  .cs-barre { padding-bottom: 10px; }
+}
+
+/* Téléphone : titre, recherche, 4 tuiles, code client ; la liste s'ouvre en touchant une tuile */
+@media (max-width: 700px) {
+  body.sur-clients .cp-orange { height: 330px; border-radius: 0 0 36px 36px; }
+  #vue-clientes .cs { display: flex; flex-direction: column; gap: 12px; height: auto; padding: 0 14px 110px; }
+  #vue-clientes .cs-haut, .cs-liste, .cs-barre { display: contents; }
+  .cs-titre-bloc { order: 1; padding: 2px 4px 4px; }
+  .cs-outils-barre { order: 2; }
+  #cs-colonnes, .cs-recherche, .cs-vide { order: 3; }
+  .cs-outils-haut { order: 4; }
+  #cs-imp-outils { order: 2; }
+  .cs-import { order: 5; }
+  #vue-clientes .cs-h1 em { font-size: 21px; }
+  #vue-clientes .cs-h1 b { font-size: clamp(38px, 12vw, 48px); letter-spacing: -.045em; }
+  #vue-clientes .cs-total { font-size: 13px; }
+  .cs-onglets, .cs-liste .cs-ajouter { display: none; }
+  .cs-liste .cs-cherche { width: 100%; height: 52px; background: #FFFFFF; box-shadow: 0 8px 20px rgba(0, 0, 0, .08); }
+  .cs-outils-barre { display: flex; }
+  .cs-outils-barre[hidden] { display: none; }
+  .cs-outils-haut .cs-code { width: 100%; background: #FFFFFF; height: 56px; }
+  .cs-outils-haut .cs-code label { color: var(--ink); }
+  .cs-outils-haut .cs-code input { flex: 1; color: var(--ink); }
+  .cs-outils-haut .cs-code input::placeholder { color: #CFC9BC; }
+  .cs-outils-haut .cs-code .pilule { background: var(--ink); color: #FFFFFF; border-color: var(--ink); }
+  .cs.tel-liste .cs-outils-haut { display: none; }
+  #vue-clientes .cs-verdict { position: fixed; left: 12px; right: 12px; top: auto; bottom: 96px; max-width: none; }
+
+  .cs-tuiles-tel { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .cs-tt { display: flex; flex-direction: column; align-items: flex-start; padding: 16px; border: 0; border-radius: 22px; background: #FFFFFF; color: var(--ink);
+    text-align: left; box-shadow: 0 10px 26px -14px rgba(20, 22, 26, .25); cursor: pointer; }
+  .cs-tt b { font: 800 32px/1 Inter, var(--font-display); letter-spacing: -.04em; }
+  .cs-tt span { margin-top: 6px; font: 700 14px Inter, var(--font-body); }
+  .cs-tt small { margin-top: 2px; font-size: 12px; color: #6A6D72; }
+  .cs-tt.chaud { background: var(--ink); color: #FFFFFF; }
+  .cs-tt.chaud b { color: #FF7A5C; }
+  .cs-tt.chaud small { color: #A9ADB3; }
+  .cs-passes { display: block; margin-top: 16px; padding: 4px 16px; border-radius: 22px; background: #FFFFFF; }
+  .cs-passes .k { margin: 12px 0 4px; font: 700 11px Inter, var(--font-body); letter-spacing: .08em; text-transform: uppercase; color: #6A6D72; }
+  .cs-passe { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid #F3F0EA; }
+  .cs-passe .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .cs-passe b { font: 700 15px Inter, var(--font-body); }
+  .cs-passe small { font-size: 12px; color: #6A6D72; }
+  .cs-ini { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 50%; background: #F3EFE8; font: 700 13px Inter, var(--font-body); }
+
+  .cs.tel-liste #cs-colonnes { padding: 6px 16px 8px; border-radius: 24px; background: #FFFFFF; box-shadow: 0 10px 26px -14px rgba(20, 22, 26, .25); }
+  .cs-l-tete { display: flex; align-items: center; gap: 12px; padding: 12px 0; }
+  .cs-l-tete div { display: flex; flex-direction: column; }
+  .cs-l-tete b { font: 800 18px Inter, var(--font-body); }
+  .cs-l-tete small { font-size: 12px; color: #6A6D72; }
+  .cs-l-retour { flex: none; padding: 8px 14px; border: 0; border-radius: 999px; background: var(--cream); font: 700 13px Inter, var(--font-body); color: var(--ink); }
+  .cs-lignes { overflow: visible; }
+  .cs-ligne { display: flex; height: auto; padding: 11px 0; gap: 10px; }
+  .cs-lignes .cs-ligne:hover { background: none; }
+  .cs-ligne > .cs-l-c, .cs-ligne > .cs-points { display: none; }
+  .cs-l-nom { flex: 1; }
+  .cs-l-mob { display: block; font-size: 12px; color: #6A6D72; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cs-l-pied { border: 0; padding: 0; }
+  .cs-plus { display: block; width: 100%; padding: 14px 0 8px; border: 0; border-top: 1px solid #F3F0EA; background: none; font: 700 14px Inter, var(--font-body); color: var(--ink); }
+  .cs-mois-puces { flex-wrap: nowrap; overflow-x: auto; padding: 0 0 8px; }
+  .cs-mois-puces button { flex: none; }
+  .cs-liste .cs-recherche { margin-top: 0; padding: 14px; border-radius: 22px; background: #FFFFFF; }
+  .cs-liste .cs-vide { border-radius: 22px; background: #FFFFFF; }
+}
+@media (max-width: 700px) {
+  #vue-clientes .cs-outils-haut .cs-code { width: 100%; height: 56px; background: #FFFFFF; box-shadow: 0 10px 26px -14px rgba(20, 22, 26, .25); }
+  #vue-clientes .cs-outils-haut .cs-code label { color: var(--ink); }
+  #vue-clientes .cs-outils-haut .cs-code input { flex: 1; color: var(--ink); }
+  #vue-clientes .cs-outils-haut .cs-code input::placeholder { color: #CFC9BC; }
+  #vue-clientes .cs-outils-haut .cs-code .pilule { background: var(--ink); color: #FFFFFF; border-color: var(--ink); }
+  .cs.tel-tuiles #cs-colonnes { display: contents; }
+  .cs.tel-tuiles .cs-tuiles-tel { order: 3; }
+  .cs.tel-tuiles .cs-passes { order: 5; margin-top: 4px; }
+}
