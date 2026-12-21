@@ -151,6 +151,50 @@ def sante() -> dict[str, str]:
     return {"statut": "ok"}
 
 
+@app.get("/api/diagnostic", tags=["Système"])
+def diagnostic() -> dict:
+    """Chronomètre séparément le code seul et un simple aller-retour vers la base.
+
+    Si « code_seul_ms » est gros : c'est le code. Si « aller_retour_base_ms » est gros : c'est la distance
+    entre le serveur et la base. Ne renvoie que des durées, aucune donnée.
+    """
+    import os
+    import statistics
+
+    from sqlalchemy import text as sql
+
+    depart = time.perf_counter()
+    total = 0
+    for i in range(200_000):
+        total += i % 7
+    code_seul = (time.perf_counter() - depart) * 1000
+
+    with engine.connect() as cx:
+        depart = time.perf_counter()
+        cx.execute(sql("SELECT 1"))  # la première sert à ouvrir la connexion
+        premiere = (time.perf_counter() - depart) * 1000
+        allers_retours = []
+        for _ in range(5):
+            depart = time.perf_counter()
+            cx.execute(sql("SELECT 1"))
+            allers_retours.append((time.perf_counter() - depart) * 1000)
+    mediane = statistics.median(allers_retours)
+    if mediane > 20:
+        verdict = (f"Chaque aller-retour vers la base prend {mediane:.0f} ms : le serveur et la base sont loin "
+                   f"l'un de l'autre. Le code seul prend {code_seul:.0f} ms.")
+    else:
+        verdict = (f"La base répond vite ({mediane:.1f} ms) : la lenteur vient du code "
+                   f"(code seul : {code_seul:.0f} ms).")
+    return {
+        "verdict": verdict,
+        "code_seul_ms": round(code_seul, 1),
+        "aller_retour_base_ms": [round(x, 1) for x in allers_retours],
+        "premiere_requete_ms": round(premiere, 1),
+        "region_serveur": os.getenv("RENDER_REGION") or "inconnue",
+        "base": "sqlite" if engine.dialect.name == "sqlite" else engine.url.host,
+    }
+
+
 app.include_router(auth.router)
 app.include_router(commerce.router)
 app.include_router(demandes.router)
