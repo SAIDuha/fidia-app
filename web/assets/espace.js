@@ -324,7 +324,9 @@
     var lignes = el('div', 'cs-lignes');
     var pied = el('div', 'cs-pied cs-l-pied');
     colonnesClientes.append(lignes, pied);
-    var par = tel ? 20 : Math.max(3, Math.floor(lignes.clientHeight / HAUTEUR_LIGNE));
+    var place = Math.floor(lignes.clientHeight / HAUTEUR_LIGNE);
+    var par = tel ? 20 : Math.max(3, place);
+    if (!tel && place < 3) lignes.style.minHeight = (3 * HAUTEUR_LIGNE) + 'px'; // petit écran : la page défile plutôt que couper
     chargerPage(def, lignes, pied, par, pagesColonnes[def.cle] || 0, tel);
   }
 
@@ -700,7 +702,10 @@
     if (r.width > zone.width * .5) gauche = zone.width - popCliente.offsetWidth - 40; // une ligne de la liste : la fiche à droite
     else if (gauche + popCliente.offsetWidth > zone.width) gauche = r.left - zone.left - popCliente.offsetWidth - 12;
     popCliente.style.left = Math.max(0, gauche) + 'px';
-    popCliente.style.top = Math.max(0, Math.min(r.top - zone.top - 100, zone.height - popCliente.offsetHeight)) + 'px';
+    var visibleHaut = Math.max(0, -zone.top) + 8;
+    var visibleBas = Math.min(zone.height, window.innerHeight - zone.top) - 8;
+    popCliente.style.maxHeight = Math.max(240, visibleBas - visibleHaut) + 'px';
+    popCliente.style.top = Math.max(visibleHaut, Math.min(r.top - zone.top - 100, visibleBas - popCliente.offsetHeight)) + 'px';
   }
   function fermerFiche() { popCliente.hidden = true; }
   document.addEventListener('click', function (e) {
@@ -788,7 +793,9 @@
     }
     var liste = el('div', 'cs-res-liste');
     zone.appendChild(liste);
-    var parPage = Math.max(3, Math.floor((liste.clientHeight + 10) / 76));
+    var placeRes = Math.floor((liste.clientHeight + 10 - 40) / 76); // 40 : la barre des pages
+    var parPage = Math.max(3, placeRes);
+    if (placeRes < 3) liste.style.minHeight = (3 * 76) + 'px';
     var pages = Math.ceil(resultats.length / parPage);
     pageResultats = Math.min(pageResultats, pages - 1);
     resultats.slice(pageResultats * parPage, (pageResultats + 1) * parPage).forEach(function (c) {
@@ -855,7 +862,9 @@
     cs.classList.remove('tel-tuiles', 'tel-liste');
     caleBandeClients();
     var zone = document.getElementById('cs-resultats');
-    var par = Math.max(3, Math.floor((zone.clientHeight - 84) / 76));
+    var placeFiltre = Math.floor((zone.clientHeight - 84) / 76);
+    var par = Math.max(3, placeFiltre);
+    zone.style.minHeight = placeFiltre < 3 ? (84 + 3 * 76) + 'px' : '';
     var q = champRecherche.value.trim();
     try {
       var r = await Fidia.api('/api/clients/filtre?origine=' + filtre + '&page=' + pageFiltre + '&par=' + par + '&q=' + encodeURIComponent(q));
@@ -1007,7 +1016,9 @@
     droite.append(haut, tuiles, onglets, puces, pied);
 
     // Place des puces, sans les onglets et la barre de pages qui arrivent juste après.
-    var lignesVisibles = Math.max(2, Math.floor((puces.clientHeight - 34 + 8) / 52));
+    var placeAjouts = Math.floor((puces.clientHeight - 34 + 8) / 52);
+    var lignesVisibles = Math.max(2, placeAjouts);
+    if (placeAjouts < 2) puces.style.minHeight = (2 * 52 + 26) + 'px'; // petit écran : on fait de la place, la page défile
     var par = lignesVisibles * 3;
     try {
       var r = await Fidia.api('/api/clients/filtre?import_id=' + a.id + '&etat=' + etatAjout + '&page=' + pageAjout + '&par=' + par);
@@ -2413,6 +2424,8 @@
     var zone = sec.querySelector('.rp-liste');
     var liste = Array.prototype.slice.call(zone.children);
     liste.forEach(function (p) { p.hidden = false; });
+    var pied0 = sec.querySelector('.cs-pied');
+    pied0.classList.add('reserve'); // la barre des pages garde sa place pendant la mesure
     var bas = zone.getBoundingClientRect().bottom;
     var tient = liste.filter(function (p) { return p.getBoundingClientRect().bottom <= bas + 1; }).length;
     var pied = sec.querySelector('.cs-pied');

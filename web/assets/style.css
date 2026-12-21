@@ -2629,3 +2629,26 @@ body.sur-clients .cp-orange { height: 300px; }
   .cs.tel-tuiles .cs-tuiles-tel { order: 3; }
   .cs.tel-tuiles .cs-passes { order: 5; margin-top: 4px; }
 }
+
+/* ---------- Filets de sécurité : rien ne doit être coupé ---------- */
+/* Si un écran d'ordi est trop petit, la vue défile au lieu de cacher la fin. */
+@media (min-width: 701px) { .cpt-vue { overflow-y: auto; overflow-x: hidden; } }
+/* Les barres de pages gardent leur place, même vides, pour que la mesure des lignes soit juste. */
+.cs-l-pied, .cs-pied.reserve { display: flex !important; min-height: 32px; }
+@media (max-width: 700px) { .cs-l-pied { min-height: 0; } }
+.cs-grande-fiche { overflow-y: auto; }
+.cs-pop { overflow-y: auto; }
+@media (max-width: 700px) {
+  .fe { grid-template-columns: minmax(0, 1fr); }
+  .fe-cal, .fe-cote { padding: 18px 16px; }
+  .fe-cal-tete { gap: 8px; flex-wrap: wrap; }
+}
+@media (max-width: 700px) {
+  .cm-seg { max-width: calc(100vw - 24px); display: flex; }
+  .cm-seg button { flex: 1 1 auto; min-width: 0; padding-left: 8px; padding-right: 8px; font-size: 12.5px; white-space: nowrap; }
+}
+/* Messages : la barre du haut ne déborde plus, elle passe sur 2 lignes si besoin */
+@media (min-width: 1101px) {
+  .ms-haut-droite { flex: 0 1 auto; min-width: 0; flex-wrap: wrap; justify-content: flex-end; row-gap: 8px; }
+  .ms-nav select { max-width: 160px; }
+}
