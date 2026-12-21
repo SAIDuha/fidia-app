@@ -66,6 +66,16 @@
 
   function afficher(boite) {
     zone.textContent = '';
+    // Hors « sur mesure » : la question à gauche, les réponses à droite (une seule colonne sur téléphone).
+    if (!document.body.classList.contains('sur-mesure') && boite.classList.contains('etape-boite')) {
+      var tete = el('div', 'etape-tete');
+      var corps = el('div', 'etape-corps');
+      Array.prototype.slice.call(boite.children).forEach(function (enfant) {
+        var enTete = /\b(progression|etape-num|etape-question|etape-texte)\b/.test(enfant.className);
+        (enTete ? tete : corps).appendChild(enfant);
+      });
+      boite.append(tete, corps);
+    }
     zone.appendChild(boite);
     var premier = boite.querySelector('input, textarea, .tuile.choisie, .tuile');
     if (premier) premier.focus({ preventScroll: true });
@@ -196,17 +206,7 @@
 
   // ---------- Le code reçu par e-mail : sans lui, pas d'espace ----------
 
-  // La bulle sur la photo suit l'avancée.
-  function motPhoto(titre, texte) {
-    var mot = document.getElementById('insc-mot');
-    if (!mot) return;
-    var copie = mot.cloneNode(false);
-    copie.append(el('b', '', titre), el('span', '', texte));
-    mot.replaceWith(copie);
-  }
-
   function etapeCode(email) {
-    motPhoto('Plus qu\u2019un code.', 'Il vient d\u2019arriver dans votre boîte mail.');
     var boite = el('form', 'etape-boite');
     boite.noValidate = true;
     boite.appendChild(progression(ETAPES.length - 1));
@@ -299,7 +299,6 @@
   }
 
   function bienvenue(commerce) {
-    motPhoto('Ravis de vous connaître.', 'Votre espace ' + commerce.nom + ' est prêt.');
     var boite = el('div', 'etape-boite');
     var p = progression(ETAPES.length);
     boite.appendChild(p);

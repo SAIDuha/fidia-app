@@ -2136,29 +2136,40 @@ body.cl-page:has(.cl.t-coral) { background: var(--coral); }
 .lien-renvoi:disabled { color: var(--grey); text-decoration: none; cursor: default; }
 
 
-/* ---------- Inscription : la photo à gauche ---------- */
-.insc { display: flex; height: 100vh; height: 100dvh; }
-.insc > .page-claire { flex: 1; min-width: 0; }
-.insc-photo { position: relative; flex: 0 0 46%; max-width: 760px; overflow: hidden; background: #DCE7E4; }
+/* ---------- Inscription : la photo en haut, les questions dans un panneau qui monte du bas ---------- */
+body:not(.sur-mesure) .insc { position: relative; height: 100vh; height: 100dvh; overflow: hidden; --panneau: clamp(300px, 42vh, 430px); }
+.insc-photo { position: absolute; left: 0; right: 0; top: 0; bottom: calc(var(--panneau) - 34px); overflow: hidden; background: #E4E7DF; }
 .insc-photo picture, .insc-photo img { display: block; width: 100%; height: 100%; }
-.insc-photo img { object-fit: cover; object-position: 45% 62%; }
-.insc-logo { position: absolute; left: 24px; top: 20px; display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px 8px 10px;
-  border-radius: 999px; background: var(--cream); color: var(--ink); text-decoration: none; }
-.insc-logo svg { width: 28px; height: 28px; }
-.insc-logo .wordmark { font-size: 22px; }
-.insc-mot { position: absolute; left: 24px; bottom: 24px; max-width: min(340px, calc(100% - 48px)); padding: 16px 20px;
-  background: #FFFFFF; border-radius: 20px 20px 20px 6px; box-shadow: 0 14px 34px -16px rgba(20, 22, 26, .4);
-  animation: etape-arrive .4s ease both; }
-.insc-mot b { display: block; font: 700 20px/1.2 var(--font-display); letter-spacing: -.02em; }
-.insc-mot span { display: block; margin-top: 4px; font-size: 14px; line-height: 1.4; color: var(--grey); }
-/* Le logo est sur la photo : on ne le répète pas en haut à droite. */
-.insc .page-claire .conv-haut { justify-content: flex-end; }
-.insc .page-claire .conv-haut .marque { display: none; }
-body.sur-mesure .insc-photo { display: none; }
-body.sur-mesure .insc .page-claire .conv-haut { justify-content: space-between; }
-body.sur-mesure .insc .page-claire .conv-haut .marque { display: inline-flex; }
-@media (max-width: 900px) {
-  .insc-photo { display: none; }
-  .insc .page-claire .conv-haut { justify-content: space-between; }
-  .insc .page-claire .conv-haut .marque { display: inline-flex; }
+.insc-photo img { object-fit: cover; object-position: 50% 42%; }
+body:not(.sur-mesure) .insc > .page-claire { position: relative; z-index: 1; height: 100%; }
+body:not(.sur-mesure) .insc .conv-haut .marque { padding: 6px 16px 6px 8px; border-radius: 999px; background: var(--cream); }
+body:not(.sur-mesure) .insc .conv-haut .marque svg { width: 30px; height: 30px; }
+body:not(.sur-mesure) .insc .clair-centre {
+  position: absolute; left: clamp(0px, 3vw, 60px); right: clamp(0px, 3vw, 60px); bottom: 0; height: var(--panneau);
+  flex: none; padding: clamp(26px, 4vh, 44px) clamp(28px, 4vw, 72px);
+  background: var(--cream); border-radius: 34px 34px 0 0;
 }
+body:not(.sur-mesure) .insc .clair-centre::before { content: ""; position: absolute; left: 50%; top: 12px; width: 56px; height: 5px; margin-left: -28px; border-radius: 5px; background: var(--border); }
+body:not(.sur-mesure) .insc #etape { width: 100%; }
+body:not(.sur-mesure) .insc .etape-boite { max-width: 1300px; margin: 0 auto; display: grid; grid-template-columns: minmax(300px, 440px) minmax(0, 780px); gap: clamp(32px, 4vw, 72px); align-items: center; justify-content: center; }
+.insc .etape-tete .etape-question { margin: 0; font-size: clamp(38px, 3.6vw, 60px); }
+.insc .etape-tete .etape-texte { margin: 14px 0 0; font-size: 15px; }
+.insc .etape-corps .etape-boutons { margin-top: 10px; }
+.insc .etape-corps .lien-renvoi { margin: 0 0 10px; }
+body.sur-mesure .insc-photo { display: none; }
+@media (max-height: 720px) {
+  body:not(.sur-mesure) .insc .tuile { min-height: 42px; }
+  .insc .etape-tete .etape-question { font-size: 40px; }
+}
+@media (max-width: 700px) {
+  body:not(.sur-mesure) .insc { --panneau: min(calc(100% - 150px), max(500px, calc(100% - 360px))); }
+  .insc-photo img { transform: scale(1.25); transform-origin: 48% 40%; }
+  body:not(.sur-mesure) .insc .conv-haut .marque .wordmark { display: inline; }
+  body:not(.sur-mesure) .insc .clair-centre { left: 0; right: 0; align-items: flex-start; overflow-y: auto; padding: 30px 18px 18px; border-radius: 26px 26px 0 0; }
+  body:not(.sur-mesure) .insc .etape-boite { grid-template-columns: 1fr; gap: 16px; }
+  .insc .etape-tete .etape-question { font-size: 32px; }
+  .insc .etape-tete .etape-texte { margin-top: 10px; }
+  .insc .etape-boutons .bouton { padding: 0 12px; font-size: 15px; white-space: nowrap; }
+  body:not(.sur-mesure) .insc .tuile { font-size: 13.5px; padding-left: 12px; padding-right: 10px; }
+}
+.insc .etape-corps .bouton.large:focus-visible { outline: none; box-shadow: 0 0 0 4px rgba(229, 72, 43, .25); }
