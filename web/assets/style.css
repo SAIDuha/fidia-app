@@ -2134,3 +2134,31 @@ body.cl-page:has(.cl.t-coral) { background: var(--coral); }
 .champ-code::placeholder { letter-spacing: .5em; color: #CFCAC0; }
 .lien-renvoi { display: block; margin: 4px 0 18px; padding: 0; border: 0; background: none; font: 600 14px var(--font-body); color: var(--teal); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .lien-renvoi:disabled { color: var(--grey); text-decoration: none; cursor: default; }
+
+
+/* ---------- Inscription : la photo à gauche ---------- */
+.insc { display: flex; height: 100vh; height: 100dvh; }
+.insc > .page-claire { flex: 1; min-width: 0; }
+.insc-photo { position: relative; flex: 0 0 46%; max-width: 760px; overflow: hidden; background: #DCE7E4; }
+.insc-photo picture, .insc-photo img { display: block; width: 100%; height: 100%; }
+.insc-photo img { object-fit: cover; object-position: 45% 62%; }
+.insc-logo { position: absolute; left: 24px; top: 20px; display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px 8px 10px;
+  border-radius: 999px; background: var(--cream); color: var(--ink); text-decoration: none; }
+.insc-logo svg { width: 28px; height: 28px; }
+.insc-logo .wordmark { font-size: 22px; }
+.insc-mot { position: absolute; left: 24px; bottom: 24px; max-width: min(340px, calc(100% - 48px)); padding: 16px 20px;
+  background: #FFFFFF; border-radius: 20px 20px 20px 6px; box-shadow: 0 14px 34px -16px rgba(20, 22, 26, .4);
+  animation: etape-arrive .4s ease both; }
+.insc-mot b { display: block; font: 700 20px/1.2 var(--font-display); letter-spacing: -.02em; }
+.insc-mot span { display: block; margin-top: 4px; font-size: 14px; line-height: 1.4; color: var(--grey); }
+/* Le logo est sur la photo : on ne le répète pas en haut à droite. */
+.insc .page-claire .conv-haut { justify-content: flex-end; }
+.insc .page-claire .conv-haut .marque { display: none; }
+body.sur-mesure .insc-photo { display: none; }
+body.sur-mesure .insc .page-claire .conv-haut { justify-content: space-between; }
+body.sur-mesure .insc .page-claire .conv-haut .marque { display: inline-flex; }
+@media (max-width: 900px) {
+  .insc-photo { display: none; }
+  .insc .page-claire .conv-haut { justify-content: space-between; }
+  .insc .page-claire .conv-haut .marque { display: inline-flex; }
+}

@@ -196,7 +196,17 @@
 
   // ---------- Le code reçu par e-mail : sans lui, pas d'espace ----------
 
+  // La bulle sur la photo suit l'avancée.
+  function motPhoto(titre, texte) {
+    var mot = document.getElementById('insc-mot');
+    if (!mot) return;
+    var copie = mot.cloneNode(false);
+    copie.append(el('b', '', titre), el('span', '', texte));
+    mot.replaceWith(copie);
+  }
+
   function etapeCode(email) {
+    motPhoto('Plus qu\u2019un code.', 'Il vient d\u2019arriver dans votre boîte mail.');
     var boite = el('form', 'etape-boite');
     boite.noValidate = true;
     boite.appendChild(progression(ETAPES.length - 1));
@@ -289,6 +299,7 @@
   }
 
   function bienvenue(commerce) {
+    motPhoto('Ravis de vous connaître.', 'Votre espace ' + commerce.nom + ' est prêt.');
     var boite = el('div', 'etape-boite');
     var p = progression(ETAPES.length);
     boite.appendChild(p);
