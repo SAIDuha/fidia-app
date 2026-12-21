@@ -2469,17 +2469,95 @@
   function jourFr(iso) { return dateCourteFr(iso).replace(/\.$/, '.'); }
   function pluriel(n, mot) { return n + ' ' + mot + (n > 1 ? 's' : ''); }
 
+  // Les 3 périodes sont chargées une fois et gardées : changer de période est immédiat.
+  TDB.cache = {};
+  function chargerPeriode(periode) {
+    return Fidia.api('/api/comptoir?periode=' + periode).then(function (r) {
+      TDB.cache[periode] = r;
+      TDB.charge = TDB.charge || {};
+      TDB.charge[periode] = Date.now();
+      return r;
+    });
+  }
+  // Les deux autres périodes : chargées l'une après l'autre, quand la page est déjà affichée,
+  // pour ne pas ralentir le démarrage.
+  function prechargerAutres() {
+    if (TDB.prechargement) return;
+    TDB.prechargement = true;
+    var reste = ['semaine', 'mois', 'annee'].filter(function (p) { return !TDB.cache[p]; });
+    (function suivante() {
+      var p = reste.shift();
+      if (!p) { TDB.prechargement = false; return; }
+      chargerPeriode(p).catch(function () {}).then(suivante);
+    })();
+  }
+  // En revenant sur le Comptoir : on affiche tout de suite ce qu'on a, puis on rafraîchit la période affichée.
   function chargerComptoir() {
-    return Fidia.api('/api/comptoir?periode=' + TDB.periode).then(dessinerResultats).catch(function (err) {
+    var voulue = TDB.periode;
+    if (TDB.cache[voulue]) dessinerResultats(TDB.cache[voulue]);
+    // Chargé il y a moins de 20 secondes : inutile de redemander.
+    if (TDB.cache[voulue] && TDB.charge && Date.now() - TDB.charge[voulue] < 20000) return Promise.resolve();
+    var autres = ['semaine', 'mois', 'annee'].filter(function (p) { return p !== voulue; });
+    return chargerPeriode(voulue).then(function (r) {
+      if (TDB.periode === voulue) dessinerResultats(r);
+      autres.forEach(function (p) { delete TDB.cache[p]; });
+      setTimeout(prechargerAutres, 800);
+    }).catch(function (err) {
       if (sortirSiDeconnecte(err)) return;
       Fidia.toast(err.message);
     });
+  }
+  function placerCurseur(anime) {
+    var seg = document.querySelector('#vue-comptoir .cp-seg');
+    if (!seg) return;
+    var c = seg.querySelector('.cp-curseur');
+    if (!c) { c = el('span', 'cp-curseur'); c.setAttribute('aria-hidden', 'true'); seg.prepend(c); }
+    var b = seg.querySelector('button.on');
+    if (!b || !b.offsetWidth) return;
+    if (!anime) c.style.transition = 'none';
+    c.style.left = b.offsetLeft + 'px';
+    c.style.width = b.offsetWidth + 'px';
+    if (!anime) { c.offsetWidth; c.style.transition = ''; }
+  }
+  // Sur téléphone, la bande orange s'arrête juste sous le sélecteur de période.
+  function caleBande() {
+    var o = document.querySelector('.cp-orange');
+    var seg = document.querySelector('#vue-comptoir .cp-seg');
+    if (!o || !seg) return;
+    if (window.innerWidth > 700) { o.style.height = ''; return; }
+    var bas = seg.getBoundingClientRect().bottom + window.scrollY;
+    if (bas > 0) o.style.height = Math.round(bas + 26) + 'px';
+  }
+  function choisirPeriode(periode) {
+    if (periode === TDB.periode) return;
+    TDB.periode = periode;
+    TDB.grand = null;
+    document.querySelectorAll('#vue-comptoir .seg button').forEach(function (x) {
+      x.classList.toggle('on', x.dataset.periode === periode);
+      x.setAttribute('aria-pressed', x.dataset.periode === periode ? 'true' : 'false');
+    });
+    placerCurseur(true);
+    var t = document.getElementById('cp-titre');
+    if (TDB.cache[periode]) {
+      t.classList.add('cp-change');
+      setTimeout(function () {
+        if (TDB.periode === periode) dessinerResultats(TDB.cache[periode]);
+        t.classList.remove('cp-change');
+        caleBande();
+      }, 140);
+    } else {
+      t.classList.add('cp-change');
+      chargerPeriode(periode).then(function (r) {
+        if (TDB.periode === periode) dessinerResultats(r);
+      }).catch(function (err) { Fidia.toast(err.message); }).then(function () { t.classList.remove('cp-change'); });
+    }
   }
 
   // Le Comptoir : la bande orange (« 420 € ramenés. ») et 3 cartes : à traiter, la semaine, les SMS du mois.
   function dessinerResultats(r) {
     TDB.r = r;
     document.querySelectorAll('#vue-comptoir .seg button').forEach(function (b) { b.classList.toggle('on', b.dataset.periode === r.periode); });
+    requestAnimationFrame(function () { placerCurseur(false); caleBande(); });
     majPastille(r.a_traiter.total);
 
     var vide = !r.demarrage.visites;
@@ -2833,12 +2911,12 @@
   }
 
   document.querySelectorAll('#vue-comptoir .seg button').forEach(function (b) {
-    b.addEventListener('click', function () { TDB.periode = b.dataset.periode; TDB.grand = null; chargerComptoir(); });
+    b.addEventListener('click', function () { choisirPeriode(b.dataset.periode); });
   });
   window.addEventListener('resize', function () {
     if (TDB.r && !document.getElementById('vue-comptoir').hidden) {
       clearTimeout(TDB.minuteur);
-      TDB.minuteur = setTimeout(apresDessin, 120);
+      TDB.minuteur = setTimeout(function () { apresDessin(); placerCurseur(false); caleBande(); }, 120);
     }
   });
   document.addEventListener('keydown', function (e) {
@@ -4098,7 +4176,7 @@
 
   async function demarrer() {
     try {
-      var resultats = await Promise.all([Fidia.api('/api/moi'), null, Fidia.api('/api/comptoir')]);
+      var resultats = await Promise.all([Fidia.api('/api/moi'), null, chargerPeriode(TDB.periode)]);
       commerce = resultats[0];
 
       form.nom.value = commerce.nom;
@@ -4123,6 +4201,7 @@
 
       remplirEnTete();
       dessinerResultats(resultats[2]);
+      setTimeout(prechargerAutres, 1500);
       demarrerPrestations();
       chargerPastille();
 

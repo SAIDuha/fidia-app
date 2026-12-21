@@ -11,6 +11,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import event
 
@@ -78,6 +79,8 @@ async def cycle_de_vie(_app):
 
 
 app = FastAPI(title="Fidia", version="0.1.0", docs_url="/api/docs", redoc_url=None, lifespan=cycle_de_vie)
+# Les fichiers partent compressés : espace.js et style.css pèsent 4 à 5 fois moins.
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 # V1 : les tables sont créées au démarrage. Plus tard, on passera à des migrations (Alembic).
 Base.metadata.create_all(bind=engine)
