@@ -64,6 +64,8 @@ class Commerce(Base):
     heure_ouverture: Mapped[int] = mapped_column(Integer, default=9)
     heure_fermeture: Mapped[int] = mapped_column(Integer, default=19)
     places: Mapped[int] = mapped_column(Integer, default=1)
+    # Anti-triche : nombre de jours minimum entre deux tampons pris en scannant l'affiche (0 = pas de délai).
+    delai_tampons_jours: Mapped[int] = mapped_column(Integer, default=3)
     # E-mail prouvé par le code à 6 chiffres. Les comptes d'avant le code sont considérés comme confirmés.
     email_confirme: Mapped[bool] = mapped_column(Boolean, default=True)
     # E-mails automatiques : le bilan du lundi (désactivable) et ce qui a déjà été envoyé, pour ne rien envoyer deux fois.

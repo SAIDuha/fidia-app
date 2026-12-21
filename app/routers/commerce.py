@@ -27,6 +27,7 @@ def en_sortie(commerce: Commerce) -> CommerceSortie:
         heure_fermeture=commerce.heure_fermeture or 19,
         places=commerce.places or 1,
         bilan_mail=commerce.bilan_mail is not False,
+        delai_tampons_jours=3 if commerce.delai_tampons_jours is None else commerce.delai_tampons_jours,
         prestations=[
             PrestationSortie(
                 id=p.id, nom=p.nom, prix_centimes=p.prix_centimes,
@@ -77,6 +78,8 @@ def modifier_moi(
         commerce.places = donnees.places
     if donnees.bilan_mail is not None:
         commerce.bilan_mail = donnees.bilan_mail
+    if donnees.delai_tampons_jours is not None:
+        commerce.delai_tampons_jours = donnees.delai_tampons_jours
     db.commit()
     db.refresh(commerce)
     return en_sortie(commerce)

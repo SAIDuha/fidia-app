@@ -11,7 +11,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Lora:ital,wght@1,500&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/style.css">
 </head>
-<body class="cpt-page">
+<body class="cpt-page sur-comptoir">
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <symbol id="logo" viewBox="0 0 64 64">
       <path d="M18 8 H46 A14 14 0 0 1 60 22 V34 A14 14 0 0 1 46 48 H26 L14 58 L16 47 A14 14 0 0 1 4 34 V22 A14 14 0 0 1 18 8 Z" fill="#0F766E"/>
@@ -26,19 +26,20 @@
   </svg>
 
   <div class="cpt" id="cpt" hidden>
+    <div class="cp-orange" aria-hidden="true"></div>
     <header class="cpt-haut">
       <a class="marque" href="/espace.html" aria-label="Fidia, mon comptoir">
         <svg aria-hidden="true"><use href="#logo"/></svg>
         <span class="wordmark">fid<span class="ia">ia</span></span>
       </a>
       <nav class="cpt-onglets" role="tablist" aria-label="Mon espace">
-        <button role="tab" id="tab-comptoir" aria-controls="vue-comptoir" aria-selected="true">Comptoir</button>
-        <button role="tab" id="tab-agenda" aria-controls="vue-agenda" aria-selected="false" hidden>Agenda</button>
-        <button role="tab" id="tab-clientes" aria-controls="vue-clientes" aria-selected="false">Clients</button>
-        <button role="tab" id="tab-messages" aria-controls="vue-messages" aria-selected="false">Messages<b class="pastille-onglet" id="tab-messages-n" hidden></b></button>
+        <button role="tab" id="tab-comptoir" aria-controls="vue-comptoir" aria-selected="true"><svg class="ico-onglet" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 4l9 7v9H3z"/></svg>Comptoir</button>
+        <button role="tab" id="tab-agenda" aria-controls="vue-agenda" aria-selected="false" hidden><svg class="ico-onglet" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Agenda</button>
+        <button role="tab" id="tab-clientes" aria-controls="vue-clientes" aria-selected="false"><svg class="ico-onglet" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-7 7-7s7 3 7 7M17 4a4 4 0 0 1 0 8M22 21c0-3-2-6-5-7"/></svg>Clients</button>
+        <button role="tab" id="tab-messages" aria-controls="vue-messages" aria-selected="false"><svg class="ico-onglet" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Messages<b class="pastille-onglet" id="tab-messages-n" hidden></b></button>
         <button role="tab" id="tab-prestations" aria-controls="vue-prestations" aria-selected="false" hidden>Prestations</button>
         <button role="tab" id="tab-affiche" aria-controls="vue-affiche" aria-selected="false" hidden>Mon affiche</button>
-        <button role="tab" id="tab-commerce" aria-controls="vue-commerce" aria-selected="false">Mon commerce</button>
+        <button role="tab" id="tab-commerce" aria-controls="vue-commerce" aria-selected="false"><svg class="ico-onglet" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10 6 4h12l2 6M4 10h16v10H4zM9 20v-5h6v5"/></svg>Mon commerce</button>
       </nav>
       <div class="cpt-qui">
         <span class="nom-commerce" id="nom-commerce"></span>
@@ -75,20 +76,24 @@
     </main>
 
     <main class="cpt-vue cpt-vue-comptoir" id="vue-comptoir" role="tabpanel" aria-labelledby="tab-comptoir">
-      <div class="tb">
-        <div class="tb-haut">
-          <div>
-            <h1 class="display" id="tdb-h1">Bonjour. <em>Voici votre mois.</em></h1>
-            <p id="tdb-sous"></p>
+      <div class="cp">
+        <div class="cp-haut">
+          <div class="cp-gauche">
+            <p class="cp-titre" id="cp-titre"></p>
+            <div class="seg cp-seg" role="group" aria-label="Période">
+              <button type="button" data-periode="semaine">Semaine</button>
+              <button type="button" data-periode="mois" class="on">Mois</button>
+              <button type="button" data-periode="annee">Année</button>
+            </div>
           </div>
-          <div class="seg" role="group" aria-label="Période">
-            <button type="button" data-periode="semaine">Semaine</button>
-            <button type="button" data-periode="mois" class="on">Mois</button>
-            <button type="button" data-periode="annee">Année</button>
-          </div>
+          <picture class="cp-3d" aria-hidden="true">
+            <source type="image/webp" srcset="/assets/img/logo-3d-300.webp 300w, /assets/img/logo-3d-560.webp 560w" sizes="(max-width: 700px) 130px, 250px">
+            <img src="/assets/img/logo-3d-300.png" alt="" width="300" height="338">
+          </picture>
         </div>
-        <div class="bento" id="tdb"></div>
+        <div class="cp-cartes" id="cp-cartes"></div>
       </div>
+      <div id="tdb" hidden></div>
     </main>
 
     <!-- Clientes -->
@@ -295,6 +300,10 @@
               <div class="champ"><span>Horaires d'ouverture</span>
                 <div class="cm-heures"><select class="input" name="heure_ouverture" aria-label="Ouverture"><option value="0">0 h</option><option value="1">1 h</option><option value="2">2 h</option><option value="3">3 h</option><option value="4">4 h</option><option value="5">5 h</option><option value="6">6 h</option><option value="7">7 h</option><option value="8">8 h</option><option value="9">9 h</option><option value="10">10 h</option><option value="11">11 h</option><option value="12">12 h</option><option value="13">13 h</option><option value="14">14 h</option><option value="15">15 h</option><option value="16">16 h</option><option value="17">17 h</option><option value="18">18 h</option><option value="19">19 h</option><option value="20">20 h</option><option value="21">21 h</option><option value="22">22 h</option><option value="23">23 h</option><option value="24">24 h</option></select><span>à</span><select class="input" name="heure_fermeture" aria-label="Fermeture"><option value="0">0 h</option><option value="1">1 h</option><option value="2">2 h</option><option value="3">3 h</option><option value="4">4 h</option><option value="5">5 h</option><option value="6">6 h</option><option value="7">7 h</option><option value="8">8 h</option><option value="9">9 h</option><option value="10">10 h</option><option value="11">11 h</option><option value="12">12 h</option><option value="13">13 h</option><option value="14">14 h</option><option value="15">15 h</option><option value="16">16 h</option><option value="17">17 h</option><option value="18">18 h</option><option value="19">19 h</option><option value="20">20 h</option><option value="21">21 h</option><option value="22">22 h</option><option value="23">23 h</option><option value="24">24 h</option></select></div>
               </div>
+              <label class="champ"><span>Délai entre deux tampons</span>
+                <select class="input" name="delai_tampons_jours"><option value="0">Pas de délai</option><option value="1">1 jour</option><option value="2">2 jours</option><option value="3">3 jours</option><option value="5">5 jours</option><option value="7">7 jours</option><option value="14">14 jours</option></select>
+                <small>Anti-triche : un client ne peut pas reprendre un tampon avant ce délai, ni en dehors de vos horaires.</small>
+              </label>
               <label class="champ cm-large">
                 <span>Lien pour laisser un avis Google</span>
                 <input class="input" type="url" name="lien_avis_google" maxlength="500" placeholder="https://g.page/r/...">

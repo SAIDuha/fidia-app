@@ -74,5 +74,9 @@ EDITEUR_ADRESSE = os.getenv("EDITEUR_ADRESSE") or ""
 EDITEUR_TELEPHONE = os.getenv("EDITEUR_TELEPHONE") or ""
 CONTACT_EMAIL = os.getenv("CONTACT_EMAIL") or "contact@fidiapro.fr"
 
+# Anti-triche sur la page client : tampon seulement aux heures d'ouverture, et un délai entre deux tampons.
+# Désactivé dans la plupart des tests (ils tamponnent à n'importe quelle heure).
+CONTROLE_TAMPONS = (os.getenv("CONTROLE_TAMPONS") or "true").lower() != "false"
+
 # Inscription : vérifier que le domaine de l'e-mail sait recevoir des mails (DNS). Coupé dans les tests.
 VERIFIER_DNS_EMAIL = (os.getenv("VERIFIER_DNS_EMAIL") or "true").lower() not in ("0", "false", "non", "no")

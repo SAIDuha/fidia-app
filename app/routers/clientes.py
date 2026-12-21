@@ -10,6 +10,7 @@ from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 
 from ..carte import a_une_recompense, nombre_tampons, nouveau_code_recompense, tampons_sur_carte
+from ..triche import tampons_de_la_carte
 from ..db import get_db
 from ..models import Client, Commerce, ImportClientes, RendezVous, Reponse, Visite, maintenant
 from ..rythme import VISITES_MINIMUM, delai_relance, rythme_appris
@@ -422,6 +423,8 @@ def verifier_code(code: str, commerce: Commerce = Depends(commerce_connecte), db
         "prenom": visite.client.prenom,
         "gagne_le": en_paris(visite.le).date().isoformat(),
         "utilise_le": en_paris(visite.code_utilise_le).date().isoformat() if visite.code_utilise_le else None,
+        # Les tampons de cette carte, avec ce qui paraît louche (rapprochés, hors horaires).
+        "tampons": tampons_de_la_carte(commerce, visite, nombre_tampons(commerce), db),
     }
 
 

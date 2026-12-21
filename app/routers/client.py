@@ -21,6 +21,7 @@ from ..config import BASE_DIR, COOKIE_SECURE
 from ..db import get_db
 from ..metiers import METIERS
 from ..models import Client, Commerce, Visite, maintenant
+from ..triche import refus_tampon
 
 router = APIRouter(tags=["Page client"])
 
@@ -111,6 +112,7 @@ def page_publique(commerce: Commerce) -> dict:
     return {
         "nom": commerce.nom,
         "metier": "" if commerce.metier == "autre" else METIERS.get(commerce.metier, ""),
+        "metier_code": commerce.metier or "autre",  # pour les petits dessins du métier (comme sur l'affiche)
         "ville": commerce.ville or "",
         "couleur": commerce.affiche_couleur or "ink",
         "logo": bool(commerce.logo_donnees),
@@ -260,6 +262,11 @@ def enregistrer_visite(
     nouvelle = False
     # Un seul tampon par jour : scanner dix fois ne remplit pas la carte.
     if not deja_venu_aujourd_hui(client, db):
+        # Anti-triche : commerce ouvert, et un délai depuis le dernier tampon.
+        refus = refus_tampon(commerce, client, db)
+        if refus:
+            db.commit()  # le prénom et l'accord SMS restent enregistrés
+            raise HTTPException(status.HTTP_409_CONFLICT, detail=refus)
         visite = Visite(
             client_id=client.id, commerce_id=commerce.id,
             prestation_id=prestation.id if prestation else None,

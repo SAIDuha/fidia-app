@@ -21,6 +21,7 @@ os.environ["SMS_MODE"] = "simulation"
 os.environ["SMS_TOURNEE_MINUTES"] = "0"  # en test, la tournée se lance à la main
 os.environ["SMS_QUOTA_MOIS"] = "300"
 os.environ["VERIFIER_DNS_EMAIL"] = "false"  # pas de DNS dans les tests
+os.environ["CONTROLE_TAMPONS"] = "false"  # anti-triche testé à part (tests/test_triche.py)
 # Les tests ne touchent jamais au vrai compte OVH ni à une vraie boîte mail, même si .env en contient.
 for _cle in ("OVH_APPLICATION_KEY", "OVH_APPLICATION_SECRET", "OVH_CONSUMER_KEY", "OVH_SMS_COMPTE",
              "OVH_EXPEDITEUR", "EDITEUR_ADRESSE", "EDITEUR_TELEPHONE", "CONTACT_EMAIL", "SMTP_HOTE", "SMTP_UTILISATEUR", "SMTP_MOT_DE_PASSE", "SMS_CLE_ENTRANT"):

@@ -76,6 +76,7 @@ class CommerceModif(BaseModel):
     heure_fermeture: int | None = Field(default=None, ge=1, le=24)
     places: int | None = Field(default=None, ge=1, le=10)
     bilan_mail: bool | None = None
+    delai_tampons_jours: int | None = Field(default=None, ge=0, le=30)
 
     @field_validator("nom", "ville")
     @classmethod
@@ -123,6 +124,7 @@ class CommerceSortie(BaseModel):
     heure_fermeture: int = 19
     places: int = 1
     bilan_mail: bool = True
+    delai_tampons_jours: int = 3
     prestations: list[PrestationSortie]
 
 

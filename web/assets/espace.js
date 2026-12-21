@@ -1513,6 +1513,21 @@
       }
       verdict.classList.add('ok');
       verdict.append(el('b', '', 'Code valable'), finPhrase(' · ' + r.prenom + ', carte complétée le ' + dateCourteFr(r.gagne_le)));
+      // Anti-triche : les tampons de la carte, ceux qui paraissent louches en orange.
+      var louches = (r.tampons || []).filter(function (t) { return t.rapproche || t.hors_horaires; });
+      if (r.tampons && r.tampons.length) {
+        var liste = el('div', 'cs-tampons' + (louches.length ? ' louche' : ''));
+        liste.appendChild(el('span', 'cs-tampons-k', louches.length
+          ? (louches.length + ' tampon' + (louches.length > 1 ? 's' : '') + ' à vérifier')
+          : 'Tampons de la carte'));
+        r.tampons.forEach(function (t) {
+          var p = el('span', 'cs-tampon' + (t.rapproche || t.hors_horaires ? ' louche' : ''), dateCourteFr(t.le) + ' ' + t.heure.replace(/^0/, '').replace(':', ' h '));
+          if (t.rapproche) p.title = 'Pris peu de temps après le tampon d\u2019avant';
+          else if (t.hors_horaires) p.title = 'En dehors de vos horaires';
+          liste.appendChild(p);
+        });
+        verdict.appendChild(liste);
+      }
       var valider = el('button', 'pilule coral', 'Offrir la récompense');
       valider.type = 'button';
       valider.addEventListener('click', async function () {
@@ -1564,6 +1579,7 @@
     if (nom === 'messages') chargerMessages();
     if (nom === 'agenda') chargerAgenda();
     if (nom === 'comptoir' && TDB.r) chargerComptoir();
+    document.body.classList.toggle('sur-comptoir', nom === 'comptoir');
   }
 
   document.querySelectorAll('#cm-seg button').forEach(function (b) {
@@ -2460,20 +2476,91 @@
     });
   }
 
+  // Le Comptoir : la bande orange (« 420 € ramenés. ») et 3 cartes : à traiter, la semaine, les SMS du mois.
   function dessinerResultats(r) {
     TDB.r = r;
-    var h = new Date().getHours();
-    var h1 = document.getElementById('tdb-h1');
-    h1.textContent = (h < 18 ? 'Bonjour. ' : 'Bonsoir. ');
-    h1.appendChild(el('em', '', r.periode === 'semaine' ? 'Voici votre semaine.' : r.periode === 'annee' ? 'Voici votre année.' : 'Voici votre mois.'));
-    var d = dateDe(r.aujourd_hui);
-    var jours = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
-    var MOIS_L = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
-    document.getElementById('tdb-sous').textContent = jours[d.getDay()] + ' ' + d.getDate() + ' ' + MOIS_L[d.getMonth()] +
-      ' · Fidia a travaillé pour vous pendant que vous étiez au comptoir.';
     document.querySelectorAll('#vue-comptoir .seg button').forEach(function (b) { b.classList.toggle('on', b.dataset.periode === r.periode); });
     majPastille(r.a_traiter.total);
-    dessinerTableau();
+
+    var vide = !r.demarrage.visites;
+    var totalSem = r.semaine.reduce(function (n, x) { return n + x.prenoms.length; }, 0);
+    var t = document.getElementById('cp-titre');
+    t.textContent = '';
+    var h = new Date().getHours();
+    t.appendChild(el('em', '', (h < 18 ? 'Bonjour, ' : 'Bonsoir, ') + commerce.nom + '.'));
+    var grand = el('b');
+    var petit;
+    if (r.gain > 0) {
+      grand.append(nombreFr(r.gain) + '\u00a0€ ', el('span', '', 'ramenés.'));
+      petit = r.titre_periode.charAt(0).toUpperCase() + r.titre_periode.slice(1) + ' · ' + pluriel(r.revenus, 'client') +
+        ' revenu' + (r.revenus > 1 ? 's' : '') + ' après un SMS de Fidia' +
+        (r.fois_abonnement >= 1 ? ' · ' + nombreFr(Math.floor(r.fois_abonnement)) + ' fois le prix de l\u2019abonnement' : '');
+    } else if (vide) {
+      grand.append('Posez votre ', el('span', '', 'affiche.'));
+      petit = 'Vos clients la scannent au comptoir. Fidia s\u2019occupe du reste.';
+    } else {
+      grand.append('Fidia ', el('span', '', 'travaille.'));
+      petit = totalSem ? pluriel(totalSem, 'SMS').replace('SMSs', 'SMS') + ' prévu' + (totalSem > 1 ? 's' : '') + ' dans les 7 prochains jours. Les premiers retours arrivent.'
+        : 'Chaque client qui scanne votre affiche sera relancé au bon moment.';
+    }
+    if ((grand.textContent || '').length > 16) grand.classList.add('long');
+    t.append(grand, el('small', '', petit));
+
+    var cartes = document.getElementById('cp-cartes');
+    cartes.textContent = '';
+
+    // 1. À traiter (ou, pour un commerce qui démarre, la prochaine étape)
+    var at = r.a_traiter;
+    var c1 = el('section', 'cp-carte cp-traiter');
+    if (!at.total && vide) {
+      var etape = !r.demarrage.prestations
+        ? ['Ajoutez vos prestations', 'Avec leur prix et leur rythme : c\u2019est ce qui décide quand Fidia relance.', 'prestations', 'Mes prestations']
+        : ['Posez votre affiche', 'Imprimez-la et posez-la au comptoir : vos clients la scannent en payant.', 'affiche', 'Créer mon affiche'];
+      c1.append(el('h2', '', 'Prochaine étape'), el('b', 'cp-n cp-n-texte', etape[0]), el('p', '', etape[1]));
+      var go = el('button', 'cp-btn', etape[3]);
+      go.type = 'button';
+      go.addEventListener('click', function () { ouvrir(etape[2]); });
+      c1.appendChild(go);
+    } else {
+      c1.appendChild(el('h2', '', 'À traiter' + (at.total ? ' · ' + at.total : '')));
+      if (at.liste.length) {
+        var liste = el('div', 'cp-liste');
+        at.liste.slice(0, 3).forEach(function (x) {
+          var l = el('div');
+          l.append(el('b', '', x.prenom), el('span', '', '« ' + x.texte + ' »'));
+          liste.appendChild(l);
+        });
+        c1.appendChild(liste);
+      } else {
+        c1.appendChild(el('p', 'cp-calme', 'Rien à traiter, tout est à jour. Les réponses de vos clients arriveront ici.'));
+      }
+      var rep = el('button', 'cp-btn', at.total ? 'Répondre' : 'Voir les messages');
+      rep.type = 'button';
+      rep.addEventListener('click', function () { ouvrir('messages'); if (at.total) basculerMessages('reponses'); });
+      c1.appendChild(rep);
+    }
+
+    // 2. Les 7 prochains jours
+    var c2 = el('section', 'cp-carte');
+    c2.append(el('h2', '', 'Cette semaine'), el('b', 'cp-n', String(totalSem)),
+      el('p', '', totalSem ? 'SMS vont partir pour faire revenir vos clients.' : 'Aucun SMS prévu pour l\u2019instant.'));
+    var qui = el('button', 'cp-btn clair', 'Voir qui');
+    qui.type = 'button';
+    qui.addEventListener('click', function () { ouvrir('clientes'); });
+    c2.appendChild(qui);
+
+    // 3. Les SMS du mois
+    var q = r.sms;
+    var c3 = el('section', 'cp-carte');
+    var barre = el('div', 'cp-barre');
+    var i = el('i');
+    i.style.width = Math.min(100, 100 * q.utilises / Math.max(1, q.quota)) + '%';
+    barre.appendChild(i);
+    c3.append(el('h2', '', 'SMS du mois'), el('b', 'cp-n', nombreFr(q.utilises)), barre,
+      el('p', '', 'sur ' + nombreFr(q.quota) + ' · il en reste ' + nombreFr(Math.max(0, q.quota - q.utilises))));
+    var duo = el('div', 'cp-duo');
+    duo.append(c2, c3);
+    cartes.append(c1, duo);
   }
 
   function tuileHtml(cle, classe, titre, court, long) {
@@ -3547,7 +3634,7 @@
     if (!reglages || vueStudio !== 'page') return;
     FidiaCarte.dessiner(apercu, {
       commerce: {
-        nom: commerce.nom, metier: reglages.metier_libelle, ville: commerce.ville,
+        nom: commerce.nom, metier: reglages.metier_libelle, metier_code: reglages.metier || commerce.metier, ville: commerce.ville,
         couleur: reglages.couleur, titre: titreCarte(), tampons: reglages.tampons, recompense: aUneRecompense(),
         recompense_case: reglages.recompense === 'dixieme' ? 'offert' : reglages.recompense === 'moins10' ? '-10 %' : 'cadeau',
         prestations: prestationsProposees().map(function (p) { return { id: p.id, nom: p.nom }; })
@@ -3740,7 +3827,8 @@
           heure_ouverture: Number(form.heure_ouverture.value),
           heure_fermeture: Number(form.heure_fermeture.value),
           places: Number(form.places.value),
-          bilan_mail: form.bilan_mail.checked
+          bilan_mail: form.bilan_mail.checked,
+          delai_tampons_jours: Number(form.delai_tampons_jours.value)
         }
       });
       commerce.prestations = commerce.prestations || prestations;
@@ -4023,6 +4111,13 @@
       form.heure_fermeture.value = String(commerce.heure_fermeture || 19);
       form.places.value = String(commerce.places || 1);
       form.bilan_mail.checked = commerce.bilan_mail !== false;
+      var delai = commerce.delai_tampons_jours === undefined ? 3 : commerce.delai_tampons_jours;
+      if (!form.delai_tampons_jours.querySelector('option[value="' + delai + '"]')) {
+        var o = el('option', '', delai + ' jours');
+        o.value = String(delai);
+        form.delai_tampons_jours.appendChild(o);
+      }
+      form.delai_tampons_jours.value = String(delai);
       majAvis();
       majAgendaOnglet();
 
