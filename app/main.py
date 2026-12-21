@@ -3,13 +3,16 @@
 En local : uvicorn app.main:app --reload
 """
 import asyncio
+import contextvars
 import logging
+import time
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy import event
 
 from . import legal
 from .config import BASE_DIR, SECRET_KEY_FIXEE, SMS_TOURNEE_MINUTES, URL_PUBLIQUE
@@ -184,6 +187,37 @@ def adresse_propre(request: Request) -> RedirectResponse:
     page = {"/inscription": "/inscription.html", "/espace": "/espace.html"}[request.url.path]
     requete = request.url.query
     return RedirectResponse(page + ("?" + requete if requete else ""), status_code=307)
+
+
+# ----- Mesure : temps de chaque requête et nombre de requêtes SQL -----
+# Les requêtes lentes (plus de 300 ms) sont écrites dans les logs de Render, avec le nombre
+# de requêtes SQL : c'est ce qui permet de trouver ce qui ralentit l'appli.
+_mesure: contextvars.ContextVar[dict | None] = contextvars.ContextVar("mesure", default=None)
+
+
+@event.listens_for(engine, "before_cursor_execute")
+def _compter_sql(*_args, **_kwargs) -> None:
+    compteur = _mesure.get()
+    if compteur is not None:
+        compteur["sql"] += 1
+
+
+@app.middleware("http")
+async def mesurer(request: Request, call_next):
+    if not request.url.path.startswith("/api/"):
+        return await call_next(request)
+    compteur = {"sql": 0}
+    jeton = _mesure.set(compteur)
+    depart = time.perf_counter()
+    try:
+        reponse = await call_next(request)
+    finally:
+        _mesure.reset(jeton)
+    ms = round((time.perf_counter() - depart) * 1000)
+    reponse.headers["Server-Timing"] = f'app;dur={ms};desc="{compteur["sql"]} SQL"'
+    if ms > 300:
+        logger.warning("LENT %s %s : %d ms, %d requêtes SQL", request.method, request.url.path, ms, compteur["sql"])
+    return reponse
 
 
 @app.middleware("http")
