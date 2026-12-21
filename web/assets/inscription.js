@@ -312,27 +312,14 @@
     aller.focus({ preventScroll: true });
   }
 
-  // ---------- Métier absent de la liste : « On le crée pour vous » ----------
+  // ---------- Métier absent de la liste : « Pas de panique, on le crée rien que pour vous » ----------
+  // Même construction que la page de connexion : bande orange, grand titre, carte avec le logo 3D.
 
   var MOMENTS = [
     { code: 'matin', libelle: 'Le matin' },
     { code: 'apres-midi', libelle: 'L\u2019après-midi' },
     { code: 'soir', libelle: 'Le soir' }
   ];
-
-  var SUIVI = [
-    ['Vous nous décrivez votre métier', 'Maintenant'],
-    ['On vous appelle', 'Pour comprendre vos clients et leur rythme'],
-    ['On prépare vos messages', 'Prestations, rythmes et SMS adaptés'],
-    ['Votre espace est prêt', 'Avec votre affiche QR personnalisée']
-  ];
-
-  // « fleuriste » -> « fleuristes », « coiffeur » -> « coiffeurs », « taxi » -> « taxis »
-  function auPluriel(texte) {
-    var t = texte.trim().toLowerCase();
-    if (!t) return '';
-    return /[sxz]$/.test(t) ? t : t + 's';
-  }
 
   function logoSvg() {
     var ns = 'http://www.w3.org/2000/svg';
@@ -344,153 +331,176 @@
     return svg;
   }
 
+  function champCx(libelle, attributs) {
+    var bloc = el('label', 'cx-champ');
+    bloc.appendChild(el('small', '', libelle));
+    var input = el('input');
+    Object.keys(attributs).forEach(function (cle) { input[cle] = attributs[cle]; });
+    bloc.appendChild(input);
+    return { bloc: bloc, input: input };
+  }
+
+  function titreCx(grand, petit) {
+    var t = el('p', 'cx-titre sm-titre2');
+    t.setAttribute('aria-hidden', 'true');
+    t.append(grand);
+    t.appendChild(el('span', '', petit));
+    return t;
+  }
+
+  var pageSurMesure = null;
+
   function quitterSurMesure() {
     document.body.classList.remove('sur-mesure');
     document.querySelector('meta[name="theme-color"]').content = '#F6F4EF';
+    if (pageSurMesure) { pageSurMesure.remove(); pageSurMesure = null; }
   }
 
   function metierAbsent() {
     document.body.classList.add('sur-mesure');
-    document.querySelector('meta[name="theme-color"]').content = '#14161A';
+    document.querySelector('meta[name="theme-color"]').content = '#E5482B';
 
-    var page = el('div', 'sm');
+    var page = el('div', 'cx sm-cx');
+    page.appendChild(el('div', 'cx-bande'));
+    var logo = el('a', 'cx-logo');
+    logo.href = '/';
+    logo.setAttribute('aria-label', 'Fidia, retour à l\u2019accueil');
+    logo.appendChild(logoSvg());
+    var wm = el('span', 'wordmark');
+    wm.append('fid');
+    wm.appendChild(el('span', 'ia', 'ia'));
+    logo.appendChild(wm);
+    page.appendChild(logo);
+    var titre = titreCx('Pas dans la liste\u00a0?', 'Pas de panique, on le crée rien que pour vous.');
+    page.appendChild(titre);
 
-    // --- À gauche : le formulaire ---
+    var carte = el('main', 'cx-carte');
+    var image = el('picture', 'cx-3d');
+    var source = el('source');
+    source.type = 'image/webp';
+    source.srcset = '/assets/img/logo-3d-300.webp 300w, /assets/img/logo-3d-560.webp 560w';
+    source.sizes = '(max-width: 700px) 150px, 260px';
+    var img = el('img');
+    img.src = '/assets/img/logo-3d-300.png';
+    img.alt = '';
+    img.width = 300;
+    img.height = 338;
+    image.append(source, img);
+    carte.appendChild(image);
+
     var form = el('form');
     form.noValidate = true;
-    var titre = el('h1', 'sm-titre display');
-    titre.append('Pas dans la liste ? ');
-    titre.appendChild(el('em', '', 'On le crée pour vous.'));
-    form.appendChild(titre);
+    form.appendChild(el('h1', 'cx-h', 'Parlez-nous de vous'));
+    form.appendChild(el('p', 'cx-sous', 'On vous appelle pour préparer votre espace.'));
+    var metier = champCx('Votre métier', { type: 'text', maxLength: 120, autocomplete: 'off', placeholder: 'Ex. Fleuriste, kiné, cordonnier…' });
+    var contact = champCx('Pour vous joindre', { type: 'text', autocomplete: 'email', placeholder: 'Votre téléphone ou votre e-mail' });
+    if (donnees.email) contact.input.value = donnees.email;
+    form.append(metier.bloc, contact.bloc);
 
-    var metier = el('input', 'sm-metier');
-    metier.type = 'text';
-    metier.placeholder = 'Votre métier';
-    metier.maxLength = 120;
-    metier.autocomplete = 'off';
-    metier.setAttribute('aria-label', 'Votre métier');
-    form.appendChild(metier);
-
-    var labelContact = el('label', 'sm-label', 'Pour vous joindre');
-    labelContact.htmlFor = 'sm-contact';
-    var contact = el('input', 'sm-champ');
-    contact.id = 'sm-contact';
-    contact.type = 'text';
-    contact.placeholder = 'Votre téléphone ou votre e-mail';
-    contact.autocomplete = 'tel';
-    form.append(labelContact, contact);
-
-    form.appendChild(el('span', 'sm-label', 'Plutôt joignable'));
-    var moments = el('div', 'sm-moments');
+    form.appendChild(el('span', 'cx-etiquette', 'Plutôt joignable'));
+    var moments = el('div', 'cx-moments');
     moments.setAttribute('role', 'group');
     moments.setAttribute('aria-label', 'Plutôt joignable');
     var momentChoisi = 'matin';
     MOMENTS.forEach(function (m) {
-      var b = el('button', 'sm-moment', m.libelle);
+      var b = el('button', 'cx-moment', m.libelle);
       b.type = 'button';
       b.setAttribute('aria-pressed', m.code === momentChoisi ? 'true' : 'false');
       b.addEventListener('click', function () {
         momentChoisi = m.code;
-        moments.querySelectorAll('.sm-moment').forEach(function (x) { x.setAttribute('aria-pressed', 'false'); });
+        moments.querySelectorAll('.cx-moment').forEach(function (x) { x.setAttribute('aria-pressed', 'false'); });
         b.setAttribute('aria-pressed', 'true');
       });
       moments.appendChild(b);
     });
     form.appendChild(moments);
 
-    var erreur = el('p', 'etape-erreur');
+    var erreur = el('p', 'cx-msg');
     erreur.setAttribute('role', 'alert');
     form.appendChild(erreur);
+    var legal = noteLegale();
+    legal.className = 'cx-legal';
+    form.appendChild(legal);
 
-    form.appendChild(noteLegale());
-
-    var boutons = el('div', 'sm-boutons');
-    var retour = bouton('Retour', 'contour-sombre');
+    var boutons = el('div', 'cx-boutons');
+    var retour = el('button', 'cx-btn cx-btn-clair', 'Retour');
+    retour.type = 'button';
     retour.addEventListener('click', function () { quitterSurMesure(); etape(0); });
-    var envoyer = bouton('Créer mon espace', 'coral', 'submit');
+    var envoyer = el('button', 'cx-btn cx-btn-coral', 'Créer mon espace');
+    envoyer.type = 'submit';
     boutons.append(retour, envoyer);
     form.appendChild(boutons);
-
-    // --- À droite : la carte qui se remplit ---
-    var carte = el('aside', 'sm-carte');
-    carte.setAttribute('aria-label', 'Votre espace en préparation');
-    carte.appendChild(el('div', 'sm-k', 'Espace en préparation'));
-    var nomCarte = el('h2', 'display');
-    nomCarte.append('Fidia pour les ');
-    var metierCarte = el('span', '', '…');
-    nomCarte.appendChild(metierCarte);
-    carte.appendChild(nomCarte);
-    carte.appendChild(el('p', 'sm-sous', 'Un espace configuré à la main pour votre métier.'));
-
-    var suivi = el('ol', 'sm-suivi');
-    var etapesSuivi = SUIVI.map(function (s, i) {
-      var li = el('li', i === 0 ? 'fait en-cours' : '');
-      li.appendChild(el('i'));
-      var texte = el('div');
-      texte.appendChild(el('b', '', s[0]));
-      texte.appendChild(el('span', '', s[1]));
-      li.appendChild(texte);
-      suivi.appendChild(li);
-      return li;
-    });
-    carte.appendChild(suivi);
-
-    var mot = el('div', 'sm-mot');
-    mot.appendChild(el('p', '', 'Toute l\u2019équipe a hâte de découvrir votre métier. On vous appelle personnellement pour lancer votre espace.'));
-    var signature = el('div', 'sm-signature');
-    signature.appendChild(logoSvg());
-    var sigTexte = el('div');
-    var wm = el('span', 'wordmark');
-    wm.append('fid');
-    wm.appendChild(el('span', 'ia', 'ia'));
-    sigTexte.append(wm, el('small', '', 'L\u2019équipe'));
-    signature.appendChild(sigTexte);
-    mot.appendChild(signature);
-    carte.appendChild(mot);
-
-    metier.addEventListener('input', function () {
-      metierCarte.textContent = auPluriel(metier.value) || '…';
-    });
+    carte.appendChild(form);
 
     form.addEventListener('submit', async function (ev) {
       ev.preventDefault();
       erreur.textContent = '';
-      var texte = metier.value.trim();
-      var joindre = contact.value.trim();
-      if (texte.length < 2) return (erreur.textContent = 'Indiquez votre métier.');
+      var texte = metier.input.value.trim();
+      var joindre = contact.input.value.trim();
+      if (texte.length < 2) { erreur.textContent = 'Indiquez votre métier.'; return metier.input.focus(); }
       var chiffres = joindre.replace(/\D/g, '');
       if (!EMAIL.test(joindre) && chiffres.length < 10) {
-        return (erreur.textContent = 'Indiquez un e-mail ou un numéro de téléphone valable.');
+        erreur.textContent = 'Indiquez un e-mail ou un numéro de téléphone valable.';
+        return contact.input.focus();
       }
       envoyer.disabled = true;
+      envoyer.textContent = 'Envoi…';
       try {
-        await Fidia.api('/api/demandes-metier', {
+        var r = await Fidia.api('/api/demandes-metier', {
           method: 'POST',
           body: { description: texte, contact: joindre, moment: momentChoisi }
         });
-        // L'étape « On vous appelle » s'allume.
-        etapesSuivi[0].classList.remove('en-cours');
-        etapesSuivi[1].classList.add('fait', 'en-cours');
-        metier.readOnly = true;
-        contact.readOnly = true;
-        moments.querySelectorAll('.sm-moment').forEach(function (b) { b.disabled = true; });
-        var libelle = MOMENTS.filter(function (m) { return m.code === momentChoisi; })[0].libelle.toLowerCase();
-        boutons.textContent = '';
-        var ok = el('p', 'sm-envoye', 'C\u2019est envoyé. On vous appelle ' + libelle + '.');
-        var accueil = el('a', 'bouton contour-sombre petit', 'Retour à l\u2019accueil');
-        accueil.href = '/';
-        boutons.append(ok, accueil);
-        accueil.addEventListener('click', quitterSurMesure);
+        var libelle = MOMENTS.filter(function (m) { return m.code === momentChoisi; })[0].libelle;
+        demandeEnvoyee(page, titre, form, texte, joindre, libelle, r && r.email);
       } catch (err) {
         envoyer.disabled = false;
+        envoyer.textContent = 'Créer mon espace';
         erreur.textContent = err.message;
       }
     });
 
-    page.append(form, carte);
-    zone.textContent = '';
-    zone.appendChild(page);
-    metier.focus({ preventScroll: true });
+    page.appendChild(carte);
+    var pied = el('footer', 'pied-legal cx-pied');
+    [['/mentions-legales', 'Mentions légales'], ['/cgu', 'Conditions d\u2019utilisation'], ['/confidentialite', 'Confidentialité']].forEach(function (l) {
+      var a = el('a', '', l[1]);
+      a.href = l[0];
+      pied.appendChild(a);
+    });
+    page.appendChild(pied);
+    document.body.appendChild(page);
+    pageSurMesure = page;
+    metier.input.focus({ preventScroll: true });
+  }
+
+  // La demande est partie : « C'est noté. On vous appelle sous 48 h. »
+  function demandeEnvoyee(page, titre, form, metier, contact, moment, parEmail) {
+    var nouveau = titreCx('C\u2019est noté.', 'On vous appelle sous 48\u00a0h.');
+    titre.replaceWith(nouveau);
+    form.textContent = '';
+    form.onsubmit = function (ev) { ev.preventDefault(); };
+    form.appendChild(el('h1', 'cx-h', 'Demande envoyée'));
+    var sous = el('p', 'cx-sous');
+    if (parEmail) {
+      sous.append('Un e-mail de confirmation vient de partir à ');
+      sous.appendChild(el('b', '', contact));
+      sous.append('.');
+    } else {
+      sous.append('On vous appelle au ');
+      sous.appendChild(el('b', '', contact));
+      sous.append(' sous 48\u00a0h.');
+    }
+    form.appendChild(sous);
+    var recap = el('div', 'cx-recap');
+    [['Métier', metier], ['Contact', contact], ['On vous appelle', moment]].forEach(function (l) {
+      var ligne = el('div');
+      ligne.append(el('small', '', l[0]), el('b', '', l[1]));
+      recap.appendChild(ligne);
+    });
+    form.appendChild(recap);
+    var accueil = el('a', 'cx-btn', 'Retour à l\u2019accueil');
+    accueil.href = '/';
+    form.appendChild(accueil);
+    accueil.focus({ preventScroll: true });
   }
 
   // ---------- Démarrage ----------

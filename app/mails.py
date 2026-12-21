@@ -156,6 +156,44 @@ def code_confirmation(destinataire: str, nom: str, code: str) -> bool:
                    page(sujet, nom, f"Votre code {orange('de confirmation.')}", corps))
 
 
+# ---------- 1 ter. Métier pas dans la liste : la demande est bien reçue ----------
+
+MOMENTS_TEXTE = {"matin": "le matin", "apres-midi": "l'après-midi", "soir": "le soir"}
+
+
+def demande_recue(destinataire: str, metier: str, moment: str) -> bool:
+    """Au visiteur qui a laissé son e-mail : on le recontacte sous 48 h."""
+    sujet = "Bien reçu : on vous contacte sous 48 h"
+    quand = MOMENTS_TEXTE.get(moment, "")
+    recap = (f'<div style="margin:4px 0 24px;background:#F6F4EF;border-radius:16px;padding:16px 18px;'
+             f'font:400 15px/1.6 {TEXTE};color:#4A4D52">Votre métier : {gras(metier)}'
+             + (f"<br>On vous appelle de préférence : {gras(quand)}" if quand else "") + "</div>")
+    corps = (para("Merci ! Votre demande est bien arrivée. Quelqu'un de l'équipe Fidia vous contacte "
+                  f"{gras('sous 48 h')} pour préparer votre espace avec vous.")
+             + recap
+             + para("Pendant l'échange, on parle de vos clients, de leur rythme et de vos prestations. "
+                    "Ensuite, on prépare vos messages et votre affiche QR.", marge="0")
+             + note("Une question d'ici là ? Répondez simplement à ce mail, on vous lit."))
+    texte = (f"Bien reçu !\n\nVotre demande est arrivée. Quelqu'un de l'équipe Fidia vous contacte sous 48 h "
+             f"pour préparer votre espace.\n\nVotre métier : {metier}\n"
+             + (f"On vous appelle de préférence : {quand}\n" if quand else "")
+             + "\nUne question d'ici là ? Répondez simplement à ce mail.\n\nFidia")
+    return envoyer(destinataire, sujet, texte,
+                   page(sujet, "Espace sur mesure", f"On s'occupe {orange('de tout.')}", corps))
+
+
+def nouvelle_demande_equipe(destinataire: str, numero: int, metier: str, contact: str, moment: str) -> bool:
+    """À l'équipe Fidia (contact@fidiapro.fr) : une nouvelle demande à rappeler sous 48 h."""
+    quand = MOMENTS_TEXTE.get(moment, "n'importe quand")
+    sujet = f"Nouvelle demande n°{numero} : {metier}"
+    corps = (para(f"Quelqu'un attend votre appel {gras('sous 48 h')}.")
+             + f'<div style="margin:4px 0 0;background:#F6F4EF;border-radius:16px;padding:16px 18px;'
+               f'font:400 15px/1.7 {TEXTE};color:#4A4D52">Métier : {gras(metier)}<br>Contact : {gras(contact)}'
+               f'<br>Plutôt : {gras(quand)}</div>')
+    texte = f"Nouvelle demande n°{numero}\n\nMétier : {metier}\nContact : {contact}\nPlutôt : {quand}\n\nÀ rappeler sous 48 h."
+    return envoyer(destinataire, sujet, texte, page(sujet, f"Demande n°{numero}", f"Un nouveau {orange('métier.')}", corps))
+
+
 # ---------- 2. Mot de passe oublié ----------
 
 def mot_de_passe_oublie(destinataire: str, nom: str, lien: str) -> bool:
