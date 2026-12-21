@@ -91,6 +91,12 @@
       champ.autocomplete = 'current-password';
       champ.placeholder = 'Votre mot de passe';
       label.textContent = 'Votre mot de passe';
+    } else if (type === 'code') {
+      champ.type = 'text';
+      champ.inputMode = 'numeric';
+      champ.autocomplete = 'one-time-code';
+      champ.placeholder = 'Code à 6 chiffres';
+      label.textContent = 'Code reçu par e-mail';
     } else if (type === 'nouveau1' || type === 'nouveau2') {
       champ.type = 'password';
       champ.inputMode = 'text';
@@ -129,6 +135,28 @@
       }
       email = valeur.toLowerCase();
       return envoyerLien();
+    }
+
+    if (etape === 'code') {
+      var code = valeur.replace(/\D/g, '');
+      message(code || valeur, true);
+      bloquer(true);
+      if (code.length !== 6) {
+        await fidiaDit('Le code fait 6 chiffres. Vous pouvez le retaper ?', 500, 'erreur-msg');
+        bloquer(false);
+        return preparerChamp('code');
+      }
+      try {
+        var confirme = await Fidia.api('/api/auth/confirmer', { method: 'POST', body: { email: email, code: code } });
+        await fidiaDit('C\u2019est confirmé, ' + confirme.nom + '. J\u2019ouvre votre espace.', 600);
+        await attendre(700);
+        location.replace('/espace.html');
+      } catch (err) {
+        await fidiaDit(err.message, 600, 'erreur-msg');
+        bloquer(false);
+        preparerChamp('code');
+      }
+      return;
     }
 
     if (etape === 'nouveau1') {
@@ -205,6 +233,15 @@
       await attendre(700);
       location.replace('/espace.html');
     } catch (err) {
+      if (err.statut === 403) {
+        // Bon mot de passe, mais l'e-mail n'est pas encore confirmé : on demande le code.
+        await fidiaDit(err.message, 600);
+        await fidiaDit('Recopiez-le ici. Pensez à regarder dans les spams.', 500);
+        etape = 'code';
+        boutonChanger.hidden = true;
+        bloquer(false);
+        return preparerChamp('code');
+      }
       var texte = err.statut === 401
         ? 'Ce mot de passe ne correspond pas à ' + email + '. On réessaie ?'
         : err.message;
@@ -279,5 +316,7 @@
       await fidiaDit('Contente de vous revoir. Quel est votre e-mail ?', 600);
       bloquer(false);
       preparerChamp('email');
+      // Arrivée par « Ce n'est pas moi » (e-mail « mot de passe changé ») : on lance tout de suite le nouveau mot de passe.
+      if (new URLSearchParams(location.search).has('oubli')) boutonOublie.click();
     });
 })();

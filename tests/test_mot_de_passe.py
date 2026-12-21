@@ -17,7 +17,7 @@ def email_de(salon) -> str:
 
 
 def dernier_lien() -> str:
-    texte = courriel.ENVOYES[-1].get_content()
+    texte = courriel.ENVOYES[-1].get_body(preferencelist=("plain",)).get_content()
     return re.search(r"/connexion\?nouveau=([\w-]+)", texte).group(1)
 
 
@@ -29,7 +29,7 @@ def test_le_parcours_complet():
     assert visiteur.post("/api/auth/oubli", json={"email": email.upper()}).json() == {"ok": True}
     assert len(courriel.ENVOYES) == avant + 1
     message = courriel.ENVOYES[-1]
-    assert message["To"] == email and "Barber Yanis" in message.get_content()
+    assert message["To"] == email and "Barber Yanis" in message.get_body(preferencelist=("plain",)).get_content()
     jeton = dernier_lien()
 
     assert visiteur.post("/api/auth/nouveau-mot-de-passe", json={"jeton": jeton, "mot_de_passe": "court"}).status_code == 422

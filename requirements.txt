@@ -7,3 +7,4 @@ segno>=1.6
 tzdata>=2024.1  # fuseau Europe/Paris sous Windows
 openpyxl>=3.1
 ovh>=1.1
+dnspython>=2.6

@@ -64,6 +64,14 @@ class Commerce(Base):
     heure_ouverture: Mapped[int] = mapped_column(Integer, default=9)
     heure_fermeture: Mapped[int] = mapped_column(Integer, default=19)
     places: Mapped[int] = mapped_column(Integer, default=1)
+    # E-mail prouvé par le code à 6 chiffres. Les comptes d'avant le code sont considérés comme confirmés.
+    email_confirme: Mapped[bool] = mapped_column(Boolean, default=True)
+    # E-mails automatiques : le bilan du lundi (désactivable) et ce qui a déjà été envoyé, pour ne rien envoyer deux fois.
+    bilan_mail: Mapped[bool] = mapped_column(Boolean, default=True)
+    bilan_semaine_fait: Mapped[str] = mapped_column(String(10), default="")
+    reponses_mail_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, default=None)
+    alerte_sms_mois: Mapped[str] = mapped_column(String(7), default="")
+    relance_affiche_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, default=None)
 
     prestations: Mapped[list["Prestation"]] = relationship(
         back_populates="commerce",
@@ -236,6 +244,7 @@ class Reponse(Base):
     texte: Mapped[str] = mapped_column(String(640))
     sorte: Mapped[str] = mapped_column(String(10))  # "oui" | "stop" | "autre"
     traitee_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, default=None)
+    mail_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, default=None)  # signalée par e-mail
     recue_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant, index=True)
 
 
@@ -283,3 +292,17 @@ class RendezVous(Base):
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)
 
     client: Mapped["Client"] = relationship()
+
+
+class CodeEmail(Base):
+    """Le code à 6 chiffres envoyé par e-mail à l'inscription. On ne garde que son empreinte."""
+
+    __tablename__ = "codes_email"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    commerce_id: Mapped[int] = mapped_column(ForeignKey("commerces.id", ondelete="CASCADE"), index=True)
+    empreinte: Mapped[str] = mapped_column(String(64))
+    essais: Mapped[int] = mapped_column(Integer, default=0)
+    expire_le: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    utilise_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, default=None)
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)

@@ -2124,3 +2124,13 @@ body.cl-page:has(.cl.t-coral) { background: var(--coral); }
   .afb .af-scene { justify-content: center; }
   .afb .pc-scene { min-width: 360px; }
 }
+
+/* Inscription : suggestion d'e-mail et code de confirmation */
+.etape-suggestion { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; color: var(--ink); font-weight: 500; }
+.etape-suggestion b { font-weight: 700; }
+.etape-suggestion-choix { display: inline-flex; gap: 8px; }
+.etape-suggestion .bouton.petit { height: 36px; padding: 0 14px; font-size: 14px; }
+.champ-code { max-width: 300px; letter-spacing: .5em; font-family: var(--font-display); font-weight: 700; font-size: 28px; text-align: center; }
+.champ-code::placeholder { letter-spacing: .5em; color: #CFCAC0; }
+.lien-renvoi { display: block; margin: 4px 0 18px; padding: 0; border: 0; background: none; font: 600 14px var(--font-body); color: var(--teal); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.lien-renvoi:disabled { color: var(--grey); text-decoration: none; cursor: default; }

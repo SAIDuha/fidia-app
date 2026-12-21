@@ -3715,7 +3715,7 @@
     document.getElementById('tab-agenda').hidden = !(commerce && commerce.agenda_actif);
     document.getElementById('cm-places').hidden = !form.agenda_actif.checked;
   }
-  ['agenda_actif', 'avis_actif', 'places'].forEach(function (n) {
+  ['agenda_actif', 'avis_actif', 'places', 'bilan_mail'].forEach(function (n) {
     form[n].addEventListener('change', function () {
       document.getElementById('cm-places').hidden = !form.agenda_actif.checked;
       form.requestSubmit();
@@ -3739,7 +3739,8 @@
           agenda_actif: form.agenda_actif.checked,
           heure_ouverture: Number(form.heure_ouverture.value),
           heure_fermeture: Number(form.heure_fermeture.value),
-          places: Number(form.places.value)
+          places: Number(form.places.value),
+          bilan_mail: form.bilan_mail.checked
         }
       });
       commerce.prestations = commerce.prestations || prestations;
@@ -4021,6 +4022,7 @@
       form.heure_ouverture.value = String(commerce.heure_ouverture || 9);
       form.heure_fermeture.value = String(commerce.heure_fermeture || 19);
       form.places.value = String(commerce.places || 1);
+      form.bilan_mail.checked = commerce.bilan_mail !== false;
       majAvis();
       majAgendaOnglet();
 

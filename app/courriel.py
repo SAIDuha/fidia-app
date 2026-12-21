@@ -1,4 +1,4 @@
-"""Envoyer un e-mail (pour l'instant : le lien « nouveau mot de passe »)."""
+"""Envoyer un e-mail (texte, et HTML en plus si fourni). Les modèles sont dans mails.py."""
 from __future__ import annotations
 
 import logging
@@ -12,16 +12,18 @@ journal = logging.getLogger("fidia.courriel")
 ENVOYES: list[EmailMessage] = []  # les derniers e-mails « envoyés » sans SMTP (local et tests)
 
 
-def envoyer(destinataire: str, sujet: str, texte: str) -> None:
+def envoyer(destinataire: str, sujet: str, texte: str, html: str | None = None) -> None:
     message = EmailMessage()
     message["From"] = config.SMTP_EXPEDITEUR
     message["To"] = destinataire
     message["Subject"] = sujet
     message.set_content(texte)
+    if html:
+        message.add_alternative(html, subtype="html")
     if not config.SMTP_HOTE:
         journal.warning("E-mail non envoyé (pas de SMTP_HOTE) à %s : %s\n%s", destinataire, sujet, texte)
         ENVOYES.append(message)
-        del ENVOYES[:-20]
+        del ENVOYES[:-5000]
         return
     contexte = ssl.create_default_context()
     if config.SMTP_PORT == 465:

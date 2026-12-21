@@ -39,8 +39,17 @@ def tournee_une_fois() -> None:
             except Exception:
                 journal.exception("Lecture des réponses OVH impossible")
         bilan = tournee(db)
+        from .mails import tournee_mails
+        try:
+            mails = tournee_mails(db)
+            if any(mails.values()):
+                journal.info("E-mails automatiques : %s", mails)
+        except Exception:
+            journal.exception("Les e-mails automatiques ont échoué")
         from .menage import oublier_anciens
         try:
+            from .menage import supprimer_non_confirmes
+            supprimer_non_confirmes(db)
             oublies = oublier_anciens(db)
             if oublies:
                 journal.info("Ménage : %s client(s) sans passage depuis 3 ans supprimé(s)", oublies)

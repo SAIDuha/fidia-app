@@ -73,3 +73,6 @@ EDITEUR_NOM = os.getenv("EDITEUR_NOM") or "L'équipe Fidia"
 EDITEUR_ADRESSE = os.getenv("EDITEUR_ADRESSE") or ""
 EDITEUR_TELEPHONE = os.getenv("EDITEUR_TELEPHONE") or ""
 CONTACT_EMAIL = os.getenv("CONTACT_EMAIL") or "contact@fidiapro.fr"
+
+# Inscription : vérifier que le domaine de l'e-mail sait recevoir des mails (DNS). Coupé dans les tests.
+VERIFIER_DNS_EMAIL = (os.getenv("VERIFIER_DNS_EMAIL") or "true").lower() not in ("0", "false", "non", "no")

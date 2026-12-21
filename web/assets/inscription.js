@@ -123,6 +123,7 @@
     boutons.append(retour, suivant);
     boite.appendChild(boutons);
 
+    var dejaPropose = '';
     boite.addEventListener('submit', async function (ev) {
       ev.preventDefault();
       var valeur = e.type === 'password' ? champ.value : champ.value.trim();
@@ -130,14 +131,30 @@
       if (!valeur && e.cle !== 'ville') return (erreur.textContent = 'Ce champ est nécessaire.');
       if (e.cle === 'email' && !EMAIL.test(valeur)) return (erreur.textContent = 'Cette adresse ne ressemble pas à un e-mail.');
       if (e.cle === 'mot_de_passe' && valeur.length < 8) return (erreur.textContent = 'Le mot de passe doit faire au moins 8 caractères.');
+      if (e.cle === 'email') {
+        valeur = valeur.toLowerCase();
+        // Faute de frappe, adresse jetable, domaine sans boîte mail : on le dit tout de suite.
+        suivant.disabled = true;
+        try {
+          var v = await Fidia.api('/api/auth/verifier-email', { method: 'POST', body: { email: valeur } });
+          suivant.disabled = false;
+          if (v.erreur) return (erreur.textContent = v.erreur);
+          if (v.suggestion && dejaPropose !== valeur) {
+            dejaPropose = valeur;
+            return proposer(v.suggestion);
+          }
+        } catch (err) {
+          suivant.disabled = false;  // pas de réseau : le code de confirmation fera la vérification
+        }
+      }
       donnees[e.cle] = valeur;
       if (!derniere) return etape(index + 1);
 
       suivant.disabled = true;
       retour.disabled = true;
       try {
-        var commerce = await Fidia.api('/api/auth/inscription', { method: 'POST', body: donnees });
-        bienvenue(commerce);
+        var r = await Fidia.api('/api/auth/inscription', { method: 'POST', body: donnees });
+        etapeCode(r.email);
       } catch (err) {
         suivant.disabled = false;
         retour.disabled = false;
@@ -146,6 +163,125 @@
         } else {
           erreur.textContent = err.message;
         }
+      }
+    });
+
+    // « Vous vouliez dire sarah@gmail.com ? » : il garde le dernier mot (une adresse pro reste possible).
+    function proposer(correction) {
+      erreur.textContent = '';
+      var bloc = el('div', 'etape-suggestion');
+      var phrase = el('span');
+      phrase.append('Vous vouliez dire ');
+      phrase.appendChild(el('b', '', correction));
+      phrase.append(' ?');
+      bloc.appendChild(phrase);
+      var choix = el('span', 'etape-suggestion-choix');
+      var oui = bouton('Oui, corriger', 'petit');
+      var non = bouton('Non, c\u2019est bon', 'petit clair');
+      oui.addEventListener('click', function () {
+        champ.value = correction;
+        dejaPropose = correction;
+        boite.requestSubmit();
+      });
+      non.addEventListener('click', function () { boite.requestSubmit(); });
+      choix.append(oui, non);
+      bloc.appendChild(choix);
+      erreur.appendChild(bloc);
+      oui.focus({ preventScroll: true });
+    }
+    champ.addEventListener('input', function () { if (erreur.querySelector('.etape-suggestion')) erreur.textContent = ''; });
+
+    afficher(boite);
+  }
+
+  // ---------- Le code reçu par e-mail : sans lui, pas d'espace ----------
+
+  function etapeCode(email) {
+    var boite = el('form', 'etape-boite');
+    boite.noValidate = true;
+    boite.appendChild(progression(ETAPES.length - 1));
+    boite.appendChild(el('p', 'etape-num', 'Dernière étape'));
+    boite.appendChild(question('Recopiez le code', 'reçu par e-mail.'));
+    var info = el('p', 'etape-texte');
+    info.append('Envoyé à ');
+    info.appendChild(el('b', '', email));
+    info.append('. Il marche 15 minutes. Pensez à regarder dans les spams.');
+    boite.appendChild(info);
+    var champ = el('input', 'champ-grand champ-code');
+    champ.type = 'text';
+    champ.inputMode = 'numeric';
+    champ.autocomplete = 'one-time-code';
+    champ.maxLength = 7;
+    champ.placeholder = '000000';
+    champ.setAttribute('aria-label', 'Code à 6 chiffres');
+    boite.appendChild(champ);
+    var erreur = el('p', 'etape-erreur');
+    erreur.setAttribute('role', 'alert');
+    boite.appendChild(erreur);
+    var renvoi = el('button', 'lien-renvoi', '');
+    renvoi.type = 'button';
+    boite.appendChild(renvoi);
+    var boutons = el('div', 'etape-boutons');
+    var changer = bouton('Changer d\u2019e-mail', 'clair');
+    changer.addEventListener('click', function () { etape(3); });
+    var valider = bouton('Valider', 'coral', 'submit');
+    boutons.append(changer, valider);
+    boite.appendChild(boutons);
+
+    var minuterie = null;
+    function compteARebours(secondes) {
+      clearInterval(minuterie);
+      renvoi.disabled = true;
+      var reste = secondes;
+      renvoi.textContent = 'Renvoyer le code dans ' + reste + ' s';
+      minuterie = setInterval(function () {
+        reste -= 1;
+        if (reste <= 0) {
+          clearInterval(minuterie);
+          renvoi.disabled = false;
+          renvoi.textContent = 'Je n\u2019ai rien reçu : renvoyer le code';
+        } else {
+          renvoi.textContent = 'Renvoyer le code dans ' + reste + ' s';
+        }
+      }, 1000);
+    }
+    compteARebours(60);
+    renvoi.addEventListener('click', async function () {
+      erreur.textContent = '';
+      try {
+        var r = await Fidia.api('/api/auth/renvoyer-code', { method: 'POST', body: { email: email } });
+        info.lastChild.textContent = '. Nouveau code envoyé : il remplace l\u2019ancien.';
+        champ.value = '';
+        champ.focus({ preventScroll: true });
+        compteARebours(r.attente || 60);
+      } catch (err) {
+        erreur.textContent = err.message;
+      }
+    });
+
+    champ.addEventListener('input', function () {
+      champ.value = champ.value.replace(/\D/g, '').slice(0, 6);
+      erreur.textContent = '';
+      if (champ.value.length === 6) boite.requestSubmit();
+    });
+
+    var envoi = false;
+    boite.addEventListener('submit', async function (ev) {
+      ev.preventDefault();
+      if (envoi) return;
+      var code = champ.value.replace(/\D/g, '');
+      if (code.length !== 6) return (erreur.textContent = 'Le code fait 6 chiffres.');
+      envoi = true;
+      valider.disabled = true;
+      try {
+        var commerce = await Fidia.api('/api/auth/confirmer', { method: 'POST', body: { email: email, code: code } });
+        clearInterval(minuterie);
+        bienvenue(commerce);
+      } catch (err) {
+        envoi = false;
+        valider.disabled = false;
+        erreur.textContent = err.message;
+        champ.select();
       }
     });
 

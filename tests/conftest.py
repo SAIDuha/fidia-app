@@ -20,6 +20,7 @@ os.environ["URL_PUBLIQUE"] = ""
 os.environ["SMS_MODE"] = "simulation"
 os.environ["SMS_TOURNEE_MINUTES"] = "0"  # en test, la tournée se lance à la main
 os.environ["SMS_QUOTA_MOIS"] = "300"
+os.environ["VERIFIER_DNS_EMAIL"] = "false"  # pas de DNS dans les tests
 # Les tests ne touchent jamais au vrai compte OVH ni à une vraie boîte mail, même si .env en contient.
 for _cle in ("OVH_APPLICATION_KEY", "OVH_APPLICATION_SECRET", "OVH_CONSUMER_KEY", "OVH_SMS_COMPTE",
              "OVH_EXPEDITEUR", "EDITEUR_ADRESSE", "EDITEUR_TELEPHONE", "CONTACT_EMAIL", "SMTP_HOTE", "SMTP_UTILISATEUR", "SMTP_MOT_DE_PASSE", "SMS_CLE_ENTRANT"):
@@ -70,7 +71,8 @@ _numero = {"n": 0}
 def connecte(client):
     """Un client avec un commerce tout neuf (onglerie), déjà connecté."""
     _numero["n"] += 1
-    reponse = client.post("/api/auth/inscription", json={
+    from aide import inscrire
+    reponse = inscrire(client, {
         "email": f"lina{_numero['n']}@test.fr", "mot_de_passe": "motdepasse",
         "nom": "Lina Ongles", "metier": "onglerie", "ville": "Strasbourg",
     })

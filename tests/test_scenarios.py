@@ -27,7 +27,8 @@ _compteur = itertools.count(1)
 def nouveau_commerce(nom="Lina Ongles", metier="onglerie") -> TestClient:
     """Un commerçant qui vient de s'inscrire, connecté, dans son propre navigateur."""
     navigateur = TestClient(app)
-    r = navigateur.post("/api/auth/inscription", json={
+    from aide import inscrire
+    r = inscrire(navigateur, {
         "email": f"scenario{next(_compteur)}@test.fr", "mot_de_passe": "motdepasse",
         "nom": nom, "metier": metier, "ville": "Strasbourg",
     })

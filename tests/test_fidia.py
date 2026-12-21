@@ -1,6 +1,7 @@
 """Tests de l'API Fidia. Lancer avec : pytest"""
 import sqlite3
 
+from aide import inscrire
 from fastapi.testclient import TestClient
 
 from app.config import DATABASE_URL
@@ -34,7 +35,7 @@ def test_inscription_prepare_les_prestations_par_categorie(connecte):
 
 
 def test_inscription_retient_la_formule_du_site(client):
-    r = client.post("/api/auth/inscription", json={
+    r = inscrire(client, {
         "email": "formule@test.fr", "mot_de_passe": "motdepasse", "nom": "Barbier",
         "metier": "barbier", "formule": "annuel",
     })
@@ -44,7 +45,7 @@ def test_inscription_retient_la_formule_du_site(client):
 
 
 def test_formule_inconnue_ignoree(client):
-    r = client.post("/api/auth/inscription", json={
+    r = inscrire(client, {
         "email": "bidon@test.fr", "mot_de_passe": "motdepasse", "nom": "X", "metier": "garage", "formule": "gratuit",
     })
     assert r.status_code == 201
@@ -54,14 +55,14 @@ def test_formule_inconnue_ignoree(client):
 
 def test_email_deja_pris(client):
     corps = {"email": "double@test.fr", "mot_de_passe": "motdepasse", "nom": "A", "metier": "barbier"}
-    assert client.post("/api/auth/inscription", json=corps).status_code == 201
-    r = client.post("/api/auth/inscription", json=corps)
+    assert inscrire(client, corps).status_code == 201
+    r = inscrire(client, corps)
     assert r.status_code == 409
     assert "existe déjà" in r.json()["detail"]
 
 
 def test_erreurs_en_francais(client):
-    r = client.post("/api/auth/inscription", json={"email": "a@b.fr", "mot_de_passe": "court", "nom": "A", "metier": "barbier"})
+    r = inscrire(client, {"email": "a@b.fr", "mot_de_passe": "court", "nom": "A", "metier": "barbier"})
     assert r.status_code == 422
     assert r.json()["detail"] == "Le mot de passe doit faire au moins 8 caractères."
 
@@ -69,7 +70,7 @@ def test_erreurs_en_francais(client):
 # ---------- Connexion ----------
 
 def test_connexion_et_deconnexion(client):
-    client.post("/api/auth/inscription", json={"email": "co@test.fr", "mot_de_passe": "motdepasse", "nom": "A", "metier": "barbier"})
+    inscrire(client, {"email": "co@test.fr", "mot_de_passe": "motdepasse", "nom": "A", "metier": "barbier"})
     client.post("/api/auth/deconnexion")
     assert client.get("/api/moi").status_code == 401
     assert client.post("/api/auth/connexion", json={"email": "CO@test.fr", "mot_de_passe": "motdepasse"}).status_code == 200
@@ -77,7 +78,7 @@ def test_connexion_et_deconnexion(client):
 
 
 def test_trop_d_essais_bloque_la_connexion(client):
-    client.post("/api/auth/inscription", json={"email": "bloque@test.fr", "mot_de_passe": "motdepasse", "nom": "A", "metier": "barbier"})
+    inscrire(client, {"email": "bloque@test.fr", "mot_de_passe": "motdepasse", "nom": "A", "metier": "barbier"})
     for _ in range(5):
         r = client.post("/api/auth/connexion", json={"email": "bloque@test.fr", "mot_de_passe": "mauvais!!"})
         assert r.status_code == 401
@@ -103,7 +104,7 @@ def test_prestation_avec_categorie_et_sans_sms(connecte):
 
 def test_on_ne_touche_pas_aux_prestations_d_un_autre(connecte):
     autre = TestClient(app)
-    autre.post("/api/auth/inscription", json={"email": "voisin@test.fr", "mot_de_passe": "motdepasse", "nom": "Voisin", "metier": "barbier"})
+    inscrire(autre, {"email": "voisin@test.fr", "mot_de_passe": "motdepasse", "nom": "Voisin", "metier": "barbier"})
     sa_prestation = autre.get("/api/moi").json()["prestations"][0]["id"]
     r = connecte.put(f"/api/prestations/{sa_prestation}", json={"nom": "Pirate", "prix_centimes": 0, "rythme_jours": 7})
     assert r.status_code == 404
@@ -211,7 +212,7 @@ def test_accord_sms_jamais_coche_par_defaut(connecte):
 
 def test_prestation_d_un_autre_commerce_refusee(connecte):
     autre = TestClient(app)
-    autre.post("/api/auth/inscription", json={"email": "autre-com@test.fr", "mot_de_passe": "motdepasse", "nom": "B", "metier": "barbier"})
+    inscrire(autre, {"email": "autre-com@test.fr", "mot_de_passe": "motdepasse", "nom": "B", "metier": "barbier"})
     sa_prestation = autre.get("/api/moi").json()["prestations"][0]["id"]
     r = un_visiteur().post(f"/api/c/{code_de(connecte)}/visite", json={
         "prenom": "Léa", "telephone": "0699887766", "prestation_id": sa_prestation,
@@ -362,7 +363,7 @@ def test_historique_par_pages(connecte):
 
 def test_les_clientes_d_un_autre_commerce_restent_cachees(connecte):
     autre = TestClient(app)
-    autre.post("/api/auth/inscription", json={"email": "cache@test.fr", "mot_de_passe": "motdepasse", "nom": "C", "metier": "barbier"})
+    inscrire(autre, {"email": "cache@test.fr", "mot_de_passe": "motdepasse", "nom": "C", "metier": "barbier"})
     un_visiteur().post(f"/api/c/{code_de(autre)}/visite", json={"prenom": "Karim", "telephone": "0644444444"})
     assert "Karim" not in tout_le_monde(connecte)
     assert connecte.get("/api/clients/recherche?q=karim").json()["clients"] == []

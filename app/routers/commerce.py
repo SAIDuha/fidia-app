@@ -26,6 +26,7 @@ def en_sortie(commerce: Commerce) -> CommerceSortie:
         heure_ouverture=commerce.heure_ouverture or 9,
         heure_fermeture=commerce.heure_fermeture or 19,
         places=commerce.places or 1,
+        bilan_mail=commerce.bilan_mail is not False,
         prestations=[
             PrestationSortie(
                 id=p.id, nom=p.nom, prix_centimes=p.prix_centimes,
@@ -74,6 +75,8 @@ def modifier_moi(
         commerce.agenda_actif = donnees.agenda_actif
     if donnees.places is not None:
         commerce.places = donnees.places
+    if donnees.bilan_mail is not None:
+        commerce.bilan_mail = donnees.bilan_mail
     db.commit()
     db.refresh(commerce)
     return en_sortie(commerce)

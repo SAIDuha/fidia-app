@@ -40,3 +40,18 @@ def oublier_anciens(db: Session, moment: datetime | None = None) -> int:
     if ids:
         db.commit()
     return len(ids)
+
+
+def supprimer_non_confirmes(db: Session, moment: datetime | None = None) -> int:
+    """Les comptes dont l'e-mail n'a jamais été confirmé, 7 jours après : supprimés (ils n'ont rien)."""
+    from .models import CodeEmail, Commerce, Prestation, maintenant
+    limite = (moment or maintenant()) - timedelta(days=7)
+    if db.bind.dialect.name == "sqlite":
+        limite = limite.replace(tzinfo=None)
+    ids = list(db.scalars(select(Commerce.id).where(Commerce.email_confirme.is_(False), Commerce.cree_le < limite)))
+    if ids:
+        db.execute(delete(CodeEmail).where(CodeEmail.commerce_id.in_(ids)))
+        db.execute(delete(Prestation).where(Prestation.commerce_id.in_(ids)))
+        db.execute(delete(Commerce).where(Commerce.id.in_(ids)))
+        db.commit()
+    return len(ids)
