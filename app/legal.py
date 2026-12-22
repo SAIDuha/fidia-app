@@ -9,7 +9,9 @@ from html import escape
 
 from . import config
 
-MISE_A_JOUR = "18 décembre 2026"
+MISE_A_JOUR = "22 décembre 2026"
+# Sur téléphone, des noms courts pour que les 3 onglets tiennent sur une ligne.
+COURTS = {"mentions-legales": "Mentions", "cgu": "Conditions", "confidentialite": "Confidentialité"}
 
 
 def _editeur() -> str:
@@ -28,10 +30,13 @@ def pages() -> dict[str, tuple[str, list[tuple[str, str]]]]:
     return {
         "mentions-legales": ("Mentions légales", [
             ("Qui publie Fidia", f"<p>{_editeur()}</p><p>Directeur de la publication : {escape(config.EDITEUR_NOM)}.</p>"),
-            ("Hébergement", "<p>Le site et les données sont hébergés par <b>Render Services, Inc.</b>, "
+            ("Hébergement", "<p>Le site est hébergé par <b>Render Services, Inc.</b>, "
              "525 Brannan Street, Suite 300, San Francisco, CA 94107, États-Unis (render.com), "
-             "sur des serveurs situés en Europe.</p>"
-             "<p>Le nom de domaine et l'envoi des SMS sont assurés par <b>OVH SAS</b>, "
+             "sur des serveurs situés à Francfort, en Allemagne.</p>"
+             "<p>Les données sont hébergées par <b>Supabase Pte. Ltd.</b>, "
+             "65 Chulia Street #38-02/03, OCBC Centre, Singapour 049513 (supabase.com), "
+             "sur des serveurs situés à Francfort, en Allemagne.</p>"
+             "<p>Le nom de domaine, l'envoi des SMS et des e-mails sont assurés par <b>OVH SAS</b>, "
              "2 rue Kellermann, 59100 Roubaix, France (ovhcloud.com).</p>"),
             ("Propriété", "<p>Le nom Fidia, le logo, les textes et le code du site appartiennent à leur éditeur. "
              "Les logos et noms des commerces restent la propriété de chaque commerce.</p>"),
@@ -80,15 +85,17 @@ def pages() -> dict[str, tuple[str, list[tuple[str, str]]]]:
             ("Combien de temps", "<p>Les données d'un client sont gardées tant qu'il revient, "
              "et au plus <b>3 ans</b> après son dernier passage.</p>"
              "<p>Quand un commerce arrête Fidia, tout est supprimé sous 30 jours.</p>"),
-            ("Qui y a accès", "<p>Seul le commerce voit ses clients. Deux prestataires aident Fidia : "
-             "<b>Render</b> (hébergement, en Europe) et <b>OVH</b> (envoi des SMS, en France). "
+            ("Qui y a accès", "<p>Seul le commerce voit ses clients. Trois prestataires aident Fidia : "
+             "<b>Render</b> (le site, à Francfort), <b>Supabase</b> (les données, à Francfort) "
+             "et <b>OVH</b> (l'envoi des SMS et des e-mails, en France). "
              "Ils ne peuvent pas utiliser les données pour eux-mêmes.</p>"),
             ("Cookies", "<p>Fidia n'utilise que les cookies nécessaires : rester connecté à son espace, "
              "et reconnaître votre téléphone sur la carte de fidélité. "
              "Aucun cookie de publicité ou de statistiques.</p>"),
             ("Vos droits", f"<p>Vous pouvez demander à voir, corriger ou supprimer vos données, "
              f"ou refuser les SMS. Écrivez à {mail}, ou au commerce directement.</p>"
-             "<p>Si vous n'êtes pas satisfait de notre réponse, vous pouvez vous adresser à la CNIL (cnil.fr).</p>"),
+             "<p>Si vous n'êtes pas satisfait de notre réponse, vous pouvez faire une réclamation "
+             "auprès de l'autorité de protection des données.</p>"),
         ]),
     }
 
@@ -98,7 +105,7 @@ def page_html(cle: str) -> str:
     titre, rubriques = toutes[cle]
     onglets = "".join(
         f'<a class="lg-onglet{" actif" if c == cle else ""}" href="/{c}"'
-        f'{" aria-current=\"page\"" if c == cle else ""}>{escape(t)}</a>'
+        f'{" aria-current=\"page\"" if c == cle else ""}><span class="lg-long">{escape(t)}</span><span class="lg-court">{escape(COURTS[c])}</span></a>'
         for c, (t, _) in toutes.items()
     )
     liste = "".join(

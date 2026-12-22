@@ -419,14 +419,14 @@
     }
   }
 
-  // Sur le vrai téléphone : tout tient dans l'écran, en réduisant un peu le texte si besoin (pas sous 13 px).
+  // Sur le vrai téléphone : tout tient dans l'écran, en réduisant un peu le texte si besoin (pas sous 14 px).
   function ajusterEcran(racine) {
     // Les animations (tampon qui s'agrandit) faussent la mesure : on les coupe le temps de mesurer.
     racine.classList.add('mesure');
     racine.style.height = window.innerHeight + 'px';
     var taille = 16;
     racine.style.fontSize = taille + 'px';
-    while (racine.scrollHeight > racine.clientHeight + 1 && taille > 13) {
+    while (racine.scrollHeight > racine.clientHeight + 1 && taille > 14) {
       taille -= 0.5;
       racine.style.fontSize = taille + 'px';
     }

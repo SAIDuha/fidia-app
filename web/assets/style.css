@@ -2652,3 +2652,121 @@ body.sur-clients .cp-orange { height: 300px; }
   .ms-haut-droite { flex: 0 1 auto; min-width: 0; flex-wrap: wrap; justify-content: flex-end; row-gap: 8px; }
   .ms-nav select { max-width: 160px; }
 }
+/* Téléphone : la fiche client prend toute la largeur, rien d'écrasé */
+@media (max-width: 700px) {
+  .cs-liste .cs-recherche { padding: 0; background: none; gap: 12px; }
+  .cs-resultats { padding: 14px; border-radius: 22px; background: #FFFFFF; }
+  .cs-grande-fiche, .cs-pop { padding: 16px; gap: 12px; }
+  .cs-f-haut { flex-wrap: wrap; gap: 10px; }
+  .cs-f-actions { width: 100%; flex-direction: row !important; justify-content: flex-start; }
+  .cs-f-actions .cs-mini { flex: 1; }
+  .cs-f-nom b, .cs-grande-fiche .cs-f-nom b { font-size: 24px; }
+  .cs-f-corps { grid-template-columns: minmax(0, 1fr) !important; gap: 14px; }
+  .cs-grande-fiche .cs-tuiles, .cs-pop .cs-tuiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cs-grande-fiche .cs-cadran, .cs-pop .cs-cadran { width: 84px; height: 84px; flex: none; }
+  .cs-tamp { gap: 4px; }
+}
+.cs-pop-fermer { display: none; }
+@media (max-width: 700px) {
+  .cs-pop { z-index: 40; top: auto !important; bottom: 10px; max-height: calc(100dvh - 70px) !important; box-shadow: 0 -10px 60px rgba(20, 22, 26, .35); }
+  .cs-pop-fermer { display: block; align-self: flex-end; flex: none; padding: 8px 14px; border: 0; border-radius: 999px; background: var(--cream); font: 700 13px Inter, var(--font-body); color: var(--ink); }
+  .cs-tuile b { font-size: 15px !important; }
+}
+@media (max-width: 700px) {
+  .cs-pop { bottom: calc(86px + env(safe-area-inset-bottom)); max-height: calc(100dvh - 176px) !important; }
+}
+
+/* ---------- Téléphone : confort au doigt ---------- */
+@media (max-width: 700px) {
+  /* iPhone zoome tout seul sur un champ écrit en moins de 16 px : on écrit tous les champs en 16 px */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea { font-size: 16px !important; }
+  .cl input:not([type="checkbox"]) { font-size: 16px !important; }
+  /* Boutons assez grands pour le doigt (au moins 40 px) */
+  .cm-seg button, .cs-mini, .cs-plus, #cs-effacer, .cs-pied button, .cs-l-retour, .cs-pop-fermer,
+  .rp-detail button, .ms-nav .pilule, .cx-voir, .cx-lien, .cl-chip, .cl-presta button { min-height: 40px; }
+  .cs-pied button { padding: 8px 14px; }
+  #cs-effacer { padding: 8px 12px; }
+  .pied-legal a, .cx-pied a, .lien-legal { display: inline-block; padding: 8px 2px; }
+  /* Petits textes un peu plus lisibles */
+  .cs-carte .k, .cs-tuile small { font-size: 11px; }
+}
+@media (max-width: 700px) {
+  .cl-chips button { min-height: 40px; }
+  .cl label input[type="checkbox"] { width: 22px; height: 22px; }
+}
+@media (max-width: 700px) { .rp-test button { min-height: 40px; } }
+
+/* ---------- Analyse complète du 22 décembre ---------- */
+.cs-ajout-tel { display: none; }
+/* Import : le bouton Annuler et le texte ne touchent plus les cartes */
+#vue-clientes .cs.en-import .cs-import { margin-top: clamp(16px, 2.8vh, 26px); }
+/* Résultat d'un code : bien détaché de la liste */
+#vue-clientes .cs-verdict { box-shadow: 0 0 0 1px #EFEBE3, 0 26px 60px -16px rgba(20, 22, 26, .5); }
+/* Infos : le délai et le lien Google côte à côte, pour que « Enregistrer » soit visible */
+@media (min-width: 901px) {
+  .cm-infos .grille-2 .cm-large { grid-column: auto; }
+}
+@media (min-width: 901px) and (max-height: 780px) {
+  #vue-commerce .cm-carte { padding: 16px 20px; }
+  #vue-commerce .cm-carte h3 { margin-bottom: 8px; }
+  #vue-commerce .cm-infos .champ { margin-bottom: 10px; }
+}
+@media (max-width: 700px) {
+  /* Mêmes marges sur Clients que sur le Comptoir */
+  #vue-clientes .cs { padding-left: 0; padding-right: 0; }
+  .cs-titre-bloc { padding-left: 2px; }
+  .cs-ajout-tel { display: block; order: 6; width: 100%; min-height: 50px; border: 1.5px dashed #CFC9BC; border-radius: 18px; background: none; color: var(--ink); font: 700 14px Inter, var(--font-body); cursor: pointer; }
+  .cs.tel-tuiles .cs-passes { order: 5; }
+  /* Fiche : Fermer reste visible en haut à droite, sans prendre une ligne */
+  .cs-pop-fermer { position: sticky; top: 0; z-index: 2; margin-bottom: -46px; box-shadow: 0 0 0 4px #FFFFFF; }
+  .cs-pop .cs-f-haut { padding-top: 2px; }
+  .cs-pop .cs-f-nom { padding-right: 84px; }
+  .cs-pop input[type="checkbox"], .cs-grande-fiche input[type="checkbox"] { width: 22px; height: 22px; }
+  /* Mes ajouts */
+  .cs-tuiles.imp-4 { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  #cs-imp-outils { display: flex; flex-wrap: nowrap; gap: 8px; }
+  #cs-imp-outils[hidden] { display: none; }
+  #cs-imp-outils .pilule { flex: 1; padding-left: 10px; padding-right: 10px; font-size: 13px; }
+  .cs-filtres button, .ps-retour, .ps-suppr { min-height: 40px; }
+  #vue-clientes .cs-total button { min-height: 36px; }
+  /* Liens légaux dans une phrase : pas de trou entre les lignes */
+  .lien-legal { display: inline; padding: 0; }
+  /* Prestations : aperçu du téléphone moins haut, sans grand vide */
+  .ps-tel { height: 430px; aspect-ratio: auto; width: min(300px, 100%); }
+}
+/* Page client : petits textes lisibles */
+body.cl-page .cl-v2 .cl-carte .cl-tampons i.cadeau { font-size: 11px; }
+@media (max-width: 700px) {
+  body.cl-page .cl-v2 .cl-champ .cl-lab, body.cl-page .cl-v2 > .cl-volet .cl-form > .cl-lab { font-size: 11px; }
+  body.cl-page .cl-v2 .cl-compte { font-size: 12.5px; }
+}
+/* Messages sur téléphone : le détail défile, et la barre du bas ne le recouvre plus */
+.ms-feuille .cs-col.ms-apercu { overflow-y: auto; padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
+.ms-feuille .ms-apercu > * { flex-shrink: 0; }
+@media (max-width: 700px) {
+  body:has(.ms-feuille) .cpt-onglets { display: none; }
+  .imp-onglets button, .cs-mois-puces button { min-height: 40px; }
+  .cs-tuiles.imp-4 .cs-tuile small { white-space: normal; }
+  /* Filtres : une seule ligne qui glisse au doigt */
+  #vue-clientes .cs-total.cs-filtres { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
+  #vue-clientes .cs-total.cs-filtres > * { flex: none; }
+  /* Page client sur un petit écran : le bouton « Tamponner » doit se voir sans défiler */
+}
+@media (max-width: 700px) and (max-height: 720px) {
+  body.cl-page .cl-v2 .cl-haut { padding-top: .9em; padding-bottom: 6.4em; }
+  body.cl-page .cl-v2 .cl-salut { margin-top: 1em; }
+  body.cl-page .cl-v2 .cl-carte { padding-top: .8em; padding-bottom: .9em; }
+  body.cl-page .cl-v2 .cl-carte-sous { margin-bottom: .6em; }
+  body.cl-page .cl-v2 .cl-tampons { width: 86%; margin-left: auto; margin-right: auto; }
+  body.cl-page .cl-v2 .cl-volet { margin-top: .8em; }
+  body.cl-page .cl-v2 .cl-form { gap: .5em; }
+}
+/* Pages légales sur téléphone : logo entier, 3 onglets sur une ligne */
+.lg-court { display: none; }
+@media (max-width: 760px) {
+  .lg .lg-long { display: none; }
+  .lg .lg-court { display: inline; }
+  .lg .marque .wordmark { display: inline; }
+  .lg .lg-onglets { width: 100%; max-width: 100%; display: flex; overflow: hidden; }
+  .lg .lg-onglets .lg-onglet { flex: 1 1 auto; min-width: 0; min-height: 40px; display: flex; align-items: center; justify-content: center; padding: 0 8px; font-size: 13.5px; white-space: nowrap; }
+}

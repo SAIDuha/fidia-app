@@ -267,6 +267,10 @@
       grille.appendChild(b);
     });
     colonnesClientes.appendChild(grille);
+    var ajouter = el('button', 'cs-ajout-tel', 'Ajouter des clients');
+    ajouter.type = 'button';
+    ajouter.addEventListener('click', ouvrirImport);
+    colonnesClientes.appendChild(ajouter);
     var jour = TDB.cache && TDB.cache[TDB.periode] && TDB.cache[TDB.periode].jour;
     var passes = jour ? jour.evenements.filter(function (e) { return e.sorte === 'passage' || e.sorte === 'retour'; }).slice(0, 3) : [];
     if (passes.length) {
@@ -404,7 +408,15 @@
     var o = document.querySelector('.cp-orange');
     if (!o || document.getElementById('vue-clientes').hidden) return;
     requestAnimationFrame(function () {
-      var cible = estTel() ? (cs.querySelector('.cs-tuiles-tel') || colonnesClientes) : document.getElementById('cs-liste');
+      var cible = estTel() ? (cs.querySelector('.cs-tuiles-tel') || (colonnesClientes.hidden ? null : colonnesClientes)) : document.getElementById('cs-liste');
+      if (estTel() && (!cible || !cible.offsetParent)) {
+        // téléphone, recherche ou fiche : la bande s'arrête sous la barre de recherche
+        var barre = cs.querySelector('.cs-outils-barre');
+        cible = barre && barre.offsetParent ? barre : cs.querySelector('.cs-titre-bloc');
+        var rb = cible.getBoundingClientRect();
+        o.style.height = Math.round(rb.bottom + 34 + window.scrollY) + 'px';
+        return;
+      }
       if (!cible || !cible.offsetParent) cible = cs.querySelector('.cs-haut');
       var r = cible.getBoundingClientRect();
       var bas = (cible.classList.contains('cs-haut') ? r.bottom + 30 : r.top + (estTel() ? 90 : 70)) + window.scrollY;
@@ -540,7 +552,7 @@
     var tuiles = el('div', 'cs-tuiles');
     tuiles.append(
       tuile('Visites', String(c.visites)),
-      tuile('Cartes gagnées', String(c.cartes_gagnees), c.cartes_gagnees ? 'vert' : ''),
+      tuile(estTel() ? 'Gagnées' : 'Cartes gagnées', String(c.cartes_gagnees), c.cartes_gagnees ? 'vert' : ''),
       tuile('SMS', c.accord_sms ? 'Acceptés' : c.stop ? 'STOP' : c.origine !== 'affiche' ? 'Pas encore' : "Pas d'accord", c.accord_sms ? 'vert' : '')
     );
     tuiles.appendChild(cadranRythme(c, retard));
@@ -695,7 +707,12 @@
       return;
     }
     dessinerFiche(popCliente, c, false, function () { fermerFiche(); chargerClientes(); });
+    var fermer = el('button', 'cs-pop-fermer', 'Fermer');
+    fermer.type = 'button';
+    fermer.addEventListener('click', function (e) { e.stopPropagation(); fermerFiche(); });
+    popCliente.prepend(fermer);
     popCliente.hidden = false;
+    if (estTel()) { popCliente.style.maxHeight = ''; popCliente.style.top = ''; popCliente.scrollTop = 0; return; }
     var zone = cs.getBoundingClientRect();
     var r = ancre.getBoundingClientRect();
     var gauche = r.right - zone.left + 12;
@@ -835,7 +852,7 @@
   // ----- Seulement les importés (ou ceux ajoutés à la main, ou venus par l'affiche)
   var pageFiltre = 0;
   var NOMS_FILTRE = { affiche: "Par l'affiche", import: 'Importés', main: 'Ajoutés à la main' };
-  var CHERCHER_DANS = { affiche: "Rechercher parmi ceux venus par l'affiche", import: 'Rechercher parmi les importés', main: 'Rechercher parmi les ajoutés à la main' };
+  var CHERCHER_DANS = { affiche: "Chercher (par l'affiche)", import: 'Chercher (importés)', main: 'Chercher (à la main)' };
 
   function statutImporte(c) {
     if (c.visites) return 'passé le ' + dateCourteFr(c.derniere_visite);
@@ -1095,6 +1112,7 @@
     var bImp = el('b');
     bImp.appendChild(el('span', '', titre[1]));
     h1.append(el('em', '', titre[0].trim()), ' ', bImp);
+    document.getElementById('cs-total').className = 'cs-total';
     document.getElementById('cs-total').textContent = sous;
     caleBandeClients();
     outilsImport.textContent = '';
@@ -1108,6 +1126,7 @@
     imp = { main: [] };
     cs.classList.add('en-import');
     montrerOutils(false);
+    if (estTel()) window.scrollTo(0, 0); // on arrive en haut de l'écran d'ajout
     outilsImport.hidden = false;
     ['cs-colonnes', 'cs-recherche', 'cs-vide', 'cs-verdict'].forEach(function (id) { document.getElementById(id).hidden = true; });
     zoneImport.hidden = false;
@@ -1613,6 +1632,12 @@
 
   // Code de récompense montré par une cliente au comptoir
   var verdict = document.getElementById('cs-verdict');
+  // Toucher ailleurs ferme le verdict (sur téléphone, il recouvre l'écran)
+  document.addEventListener('click', function (e) {
+    if (verdict.hidden) return;
+    var chemin = e.composedPath();
+    if (chemin.indexOf(verdict) === -1 && chemin.indexOf(document.getElementById('cs-code')) === -1) verdict.hidden = true;
+  });
   document.getElementById('cs-code').addEventListener('submit', async function (e) {
     e.preventDefault();
     var champ = document.getElementById('cs-code-champ');
@@ -1629,7 +1654,7 @@
         return;
       }
       verdict.classList.add('ok');
-      verdict.append(el('b', '', 'Code valable'), finPhrase(' · ' + r.prenom + ', carte complétée le ' + dateCourteFr(r.gagne_le)));
+      verdict.append(el('b', '', 'Code valable'), finPhrase(r.prenom + ', carte complétée le ' + dateCourteFr(r.gagne_le)));
       // Anti-triche : les tampons de la carte, ceux qui paraissent louches en orange.
       var louches = (r.tampons || []).filter(function (t) { return t.rapproche || t.hors_horaires; });
       if (r.tampons && r.tampons.length) {
@@ -4189,9 +4214,9 @@
       var note = el('p', 'fe-note');
       if (!FE.apercu) note.textContent = '…';
       else if (FE.apercu.sms) {
-        note.append(el('b', '', FE.apercu.sms + ' SMS'), ' prévu' + (FE.apercu.sms > 1 ? 's' : '') + ' pendant ces jours partir' + (FE.apercu.sms > 1 ? 'ont' : 'a') + ' le ', el('b', '', JOURS_NOMS[jourSemaine(FE.apercu.reouverture)] + ' ' + dateLongue(FE.apercu.reouverture)), '.');
+        note.append(el('b', '', FE.apercu.sms + ' SMS'), ' prévu' + (FE.apercu.sms > 1 ? 's' : '') + ' ' + (n > 1 ? 'pendant ces jours' : 'ce jour-là') + ' partir' + (FE.apercu.sms > 1 ? 'ont' : 'a') + ' le ', el('b', '', JOURS_NOMS[jourSemaine(FE.apercu.reouverture)] + ' ' + dateLongue(FE.apercu.reouverture)), '.');
       } else {
-        note.append('Aucun SMS prévu ces jours-là. Réouverture le ', el('b', '', JOURS_NOMS[jourSemaine(FE.apercu.reouverture)] + ' ' + dateLongue(FE.apercu.reouverture)), '.');
+        note.append('Aucun SMS prévu ' + (n > 1 ? 'ces jours-là' : 'ce jour-là') + '. Réouverture le ', el('b', '', JOURS_NOMS[jourSemaine(FE.apercu.reouverture)] + ' ' + dateLongue(FE.apercu.reouverture)), '.');
       }
       var champ = el('label', 'fe-champ');
       var motif = el('input', 'input');
@@ -4199,7 +4224,7 @@
       motif.placeholder = 'Vacances, formation…';
       champ.append(el('span', '', 'Motif (pour vous)'), motif);
       var actions = el('div', 'fe-actions');
-      var ok = el('button', 'bouton', 'Fermer ces jours');
+      var ok = el('button', 'bouton', n > 1 ? 'Fermer ces jours' : 'Fermer ce jour');
       var annuler = el('button', 'cs-mini', 'Annuler');
       ok.type = annuler.type = 'button';
       ok.addEventListener('click', async function () {
