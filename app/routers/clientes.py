@@ -10,6 +10,7 @@ from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 
 from ..carte import a_une_recompense, nombre_tampons, nouveau_code_recompense, tampons_sur_carte
+from ..menage import supprimer_client
 from ..triche import tampons_de_la_carte
 from ..db import get_db
 from ..models import Client, Commerce, ImportClientes, RendezVous, Reponse, Visite, maintenant
@@ -377,6 +378,13 @@ def modifier(
         client.stop = True
     db.commit()
     return fiche(client, commerce, db)
+
+
+@router.delete("/clients/{client_id}")
+def supprimer(client_id: int, commerce: Commerce = Depends(commerce_connecte), db: Session = Depends(get_db)) -> dict:
+    """Supprime un client et ses données, pour toujours (droit à l'effacement)."""
+    supprimer_client(client_a_moi(client_id, commerce, db), db)
+    return {"supprime": True}
 
 
 class VisiteManuelle(BaseModel):

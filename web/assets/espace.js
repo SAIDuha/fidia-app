@@ -667,7 +667,28 @@
     var ok = el('button', 'pilule sombre', 'Enregistrer');
     var non = el('button', 'cs-mini', 'Annuler');
     ok.type = non.type = 'button';
-    zone.append(champ, champNom, c.accord_sms ? coupe : el('span'), ok, non);
+    var suppr = el('button', 'cs-suppr', 'Supprimer ce client');
+    suppr.type = 'button';
+    zone.append(champ, champNom, c.accord_sms ? coupe : el('span'), ok, non, suppr);
+    // Deux clics : le premier demande confirmation, le second supprime.
+    var sur = false;
+    suppr.addEventListener('click', async function (e) {
+      e.stopPropagation();
+      if (!sur) {
+        sur = true;
+        suppr.classList.add('sur');
+        suppr.textContent = 'Supprimer ' + c.prenom + ' et ses visites pour toujours ?';
+        setTimeout(function () { sur = false; suppr.classList.remove('sur'); suppr.textContent = 'Supprimer ce client'; }, 5000);
+        return;
+      }
+      suppr.disabled = true;
+      try {
+        await Fidia.api('/api/clients/' + c.id, { method: 'DELETE' });
+        Fidia.toast(c.prenom + ' ne fait plus partie de vos clients.');
+        choisieRecherche = null;
+        quandChange();
+      } catch (err) { suppr.disabled = false; if (!sortirSiDeconnecte(err)) Fidia.toast(err.message); }
+    });
     champ.focus();
     non.addEventListener('click', function (e) { e.stopPropagation(); zone.hidden = true; });
     ok.addEventListener('click', async function (e) {
@@ -1623,7 +1644,7 @@
     if (r.deja) detail.push(nombreFr(r.deja) + ' déjà chez vous');
     if (r.invalides) detail.push(nombreFr(r.invalides) + ' laissé' + (r.invalides > 1 ? 's' : '') + ' de côté');
     etape(true, 1, 'Votre liste est dans Fidia', detail.join(', ') + '.');
-    if (accueil) etape(true, 2, "Le message d'accueil est prêt", "Il partira dès que l'envoi des SMS sera activé sur votre compte, une seule fois par client.");
+    if (accueil) etape(true, 2, "Le message d'accueil est prêt", "Il part tout seul, à vos heures d'envoi, une seule fois par client.");
     else etape(false, 2, "Pas de message d'accueil", 'Ils découvriront leur carte en scannant votre affiche au comptoir.');
     etape(false, 3, 'Ils acceptent les SMS', 'Depuis le lien du message, ou en scannant votre affiche.');
     grille.append(gauche, droite);

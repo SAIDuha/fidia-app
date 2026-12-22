@@ -1,8 +1,9 @@
 """Tables de la base de données."""
+import hashlib
 import secrets
 from datetime import date, datetime, timezone
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, LargeBinary, String, UniqueConstraint
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, LargeBinary, String, UniqueConstraint, event, select
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
@@ -180,6 +181,32 @@ class Client(Base):
     visites: Mapped[list["Visite"]] = relationship(
         back_populates="client", cascade="all, delete-orphan", order_by="Visite.le"
     )
+
+
+def empreinte_numero(telephone: str) -> str:
+    return hashlib.sha256(("fidia-stop:" + telephone).encode()).hexdigest()
+
+
+class NumeroStop(Base):
+    """Un client supprimé qui ne voulait plus de SMS. On ne garde que l'empreinte de son numéro, jamais le numéro :
+    si le commerçant le rajoute, ses SMS restent coupés."""
+
+    __tablename__ = "numeros_stop"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    commerce_id: Mapped[int] = mapped_column(ForeignKey("commerces.id", ondelete="CASCADE"), index=True)
+    empreinte: Mapped[str] = mapped_column(String(64), index=True)
+
+
+@event.listens_for(Client, "before_insert")
+def _respecter_un_ancien_stop(_mapper, connexion, client: Client) -> None:
+    """À la création d'un client, d'où qu'il vienne. S'il vient de cocher la case lui-même, son accord compte."""
+    if client.accord_sms or client.stop:
+        return
+    if connexion.execute(select(NumeroStop.id).where(
+            NumeroStop.commerce_id == client.commerce_id,
+            NumeroStop.empreinte == empreinte_numero(client.telephone)).limit(1)).first():
+        client.stop = True
 
 
 class Visite(Base):

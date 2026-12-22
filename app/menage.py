@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
-from .models import Client, RendezVous, Reponse, Sms, Visite, maintenant
+from .models import Client, NumeroStop, RendezVous, Reponse, Sms, Visite, empreinte_numero, maintenant
 
 DUREE_CONSERVATION = timedelta(days=3 * 365)
 
@@ -40,6 +40,23 @@ def oublier_anciens(db: Session, moment: datetime | None = None) -> int:
     if ids:
         db.commit()
     return len(ids)
+
+
+def supprimer_client(client: Client, db: Session) -> None:
+    """Le commerçant supprime un client : sa fiche, ses visites, ses rendez-vous et ses réponses disparaissent.
+    Ses SMS restent comptés dans le mois (ils ont été payés), mais sans numéro, sans texte et sans nom."""
+    numero = empreinte_numero(client.telephone)
+    db.execute(delete(NumeroStop).where(NumeroStop.commerce_id == client.commerce_id, NumeroStop.empreinte == numero))
+    if client.stop:  # il ne voulait plus de SMS : on s'en souvient, sans garder son numéro
+        db.add(NumeroStop(commerce_id=client.commerce_id, empreinte=numero))
+    sms = select(Sms.id).where(Sms.client_id == client.id)
+    db.execute(delete(Reponse).where((Reponse.client_id == client.id) | (Reponse.sms_id.in_(sms))))
+    db.execute(update(Sms).where(Sms.client_id == client.id)
+               .values(client_id=None, telephone="", texte="", cle=None, prestation=""))
+    db.execute(delete(RendezVous).where(RendezVous.client_id == client.id))
+    db.execute(delete(Visite).where(Visite.client_id == client.id))
+    db.execute(delete(Client).where(Client.id == client.id))
+    db.commit()
 
 
 def supprimer_non_confirmes(db: Session, moment: datetime | None = None) -> int:
