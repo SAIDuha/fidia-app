@@ -273,7 +273,7 @@ def texte_accueil(prenom: str, commerce: Commerce, lien: str) -> str:
     """L'aperçu du message d'accueil : exactement ce que le moteur SMS enverra."""
     from .. import sms as moteur
     texte = moteur.texte_accueil(commerce.nom, prenom, None if moteur.accueil_sans_lien() else lien)
-    return (texte + moteur.PLACE_STOP).strip()
+    return moteur.avec_place_stop(texte).strip()
 
 
 @router.post("/ajouter")

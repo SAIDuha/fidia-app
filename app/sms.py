@@ -31,7 +31,10 @@ from .models import Client, Commerce, Sms, maintenant
 
 PARIS = ZoneInfo("Europe/Paris")
 HEURE_FIN = 20  # plus aucun SMS à partir de 20 h
-# En vrai (OVH), c'est OVH qui ajoute lui-même « STOP au 36xxx » à la fin de chaque SMS : on ne l'écrit pas,
+# SMS parti du numéro court : OVH n'ajoute PAS la mention STOP (vérifié sur de vrais SMS le 22/12/2026).
+# On l'écrit donc nous-mêmes : le client répond STOP à ce numéro et Fidia coupe ses SMS.
+MENTION_STOP_COURT = "STOP = plus de SMS"
+# SMS parti d'un nom (FIDIA) : on ne peut pas y répondre, OVH ajoute « STOP au 36xxx » à la fin. On ne l'écrit pas,
 # mais on garde sa place pour compter juste le nombre de SMS. En simulation, on l'écrit pour voir le vrai texte.
 MENTION_STOP = "" if SMS_MODE == "ovh" else "STOP au 36180"
 PLACE_STOP = " STOP au 36180" if SMS_MODE == "ovh" else ""
@@ -51,6 +54,11 @@ def morceaux(texte: str) -> int:
         longueur = sum(2 if c in GSM7_DOUBLE else 1 for c in texte)
         return 1 if longueur <= 160 else -(-longueur // 153)
     return 1 if len(texte) <= 70 else -(-len(texte) // 67)
+
+
+def avec_place_stop(texte: str) -> str:
+    """Le texte, plus la mention STOP qu'OVH ajoutera s'il doit l'ajouter (pour compter juste)."""
+    return texte if texte.endswith(MENTION_STOP_COURT) else texte + PLACE_STOP
 
 
 def sans_accents_rares(texte: str) -> str:
@@ -76,7 +84,7 @@ def texte_relance(commerce_nom: str, prenom: str, prestation: str, jours: int) -
     """Le SMS de relance. Il part d'un numéro court : il commence donc par le nom du commerce."""
     quoi = f"votre {prestation.lower()}" if prestation else "votre dernière visite"
     texte = (f"{commerce_nom} : Bonjour {prenom}, cela fait {texte_duree(jours)} depuis {quoi}. "
-             f"Un créneau cette semaine ? Répondez OUI. {MENTION_STOP}").strip()
+             f"Un créneau cette semaine ? Répondez OUI. {MENTION_STOP_COURT}")
     return sans_accents_rares(texte)
 
 
@@ -88,7 +96,7 @@ def texte_accueil(commerce_nom: str, prenom: str, lien: str | None) -> str:
     if not lien:  # sans nom d'expéditeur validé, le SMS part du numéro court, qui n'accepte pas les liens
         return sans_accents_rares(
             f"Bonjour {prenom}, c'était un plaisir de vous accueillir chez {commerce_nom}. "
-            f"À très bientôt ! {MENTION_STOP}".strip()
+            f"Au plaisir de vous revoir ! {MENTION_STOP_COURT}"
         )
     return sans_accents_rares(
         f"Bonjour {prenom}, c'était un plaisir de vous accueillir chez {commerce_nom}. "
@@ -234,7 +242,7 @@ def tournee_commerce(commerce: Commerce, db: Session, moment: datetime | None = 
     if a_faire and envoyeur is None:
         envoyeur = envoyeur_du_moment()  # on ne contacte le fournisseur que s'il y a quelque chose à envoyer
     for sorte, expediteur, x in a_faire:
-        n = morceaux(x["texte"] + PLACE_STOP)
+        n = morceaux(avec_place_stop(x["texte"]))
         if utilises + n > SMS_QUOTA_MOIS:
             # Pas de clé : il repartira à la prochaine tournée s'il y a de nouveau des SMS.
             deja_note = db.scalar(select(Sms.id).where(

@@ -50,9 +50,9 @@ def vue_sms(
         "prochaine": moteur.prochaine_tournee(commerce).isoformat(timespec="minutes"),
         "prevus": {
             "total": len(prevus),
-            "sms": sum(moteur.morceaux(x["texte"] + moteur.PLACE_STOP) for x in prevus),
+            "sms": sum(moteur.morceaux(moteur.avec_place_stop(x["texte"])) for x in prevus),
             "liste": [{"sorte": x["sorte"], "prenom": x["prenom"], "client_id": x["client_id"],
-                       "texte": x["texte"], "morceaux": moteur.morceaux(x["texte"] + moteur.PLACE_STOP)} for x in prevus[:50]],
+                       "texte": x["texte"], "morceaux": moteur.morceaux(moteur.avec_place_stop(x["texte"]))} for x in prevus[:50]],
         },
         "journal": {
             "total": total_journal, "page": page, "pages": max(1, -(-total_journal // par)),
@@ -114,7 +114,7 @@ def semaine(
                 sms.append({
                     "id": None, "client_id": x["client_id"], "prenom": x["prenom"], "sorte": x["sorte"],
                     "prestation": x["prestation"], "heure": f"{heure} h", "texte": x["texte"],
-                    "telephone": telephone_lisible(x["telephone"]), "morceaux": moteur.morceaux(x["texte"] + moteur.PLACE_STOP),
+                    "telephone": telephone_lisible(x["telephone"]), "morceaux": moteur.morceaux(moteur.avec_place_stop(x["texte"])),
                     "etat": "Prévu", "statut": "prevu",
                 })
         jours.append({

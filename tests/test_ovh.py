@@ -1,4 +1,6 @@
 """Le branchement OVH, sans appeler OVH : un faux client OVH note ce qu'on lui demande."""
+from datetime import datetime, timedelta, timezone
+
 import pytest
 
 from app import config, ovh
@@ -88,7 +90,7 @@ def test_les_reponses_sont_relevees_puis_effacees_chez_ovh():
     scanner(code, prenom="Ines", numero="0611110003", prestation_id=gel["id"], accord=True)
     reculer(code, "+33611110003", 21)
     salon.post("/api/sms/tournee")
-    faux = FauxOvh(recus={41: {"sender": "+33611110003", "message": "Oui !!", "creationDatetime": "2026-12-18T10:00:00"}})
+    faux = FauxOvh(recus={41: {"sender": "+33611110003", "message": "Oui !!", "creationDatetime": (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat()}})
     with SessionLocal() as db:
         assert ovh.relever_reponses(db, faux) == 1
     assert faux.effaces == ["/sms/sms-test-1/incoming/41"]
@@ -137,3 +139,81 @@ def test_sans_nom_valide_l_accueil_part_du_numero_court_sans_lien(monkeypatch):
     with SessionLocal() as db:
         a_faire = moteur.accueils_a_envoyer(db.get(Commerce, id_commerce(code_de(salon))), db)
     assert a_faire[0]["expediteur"] == "nom" and "/c/" in a_faire[0]["texte"]
+
+
+def relancee(prenom, numero):
+    salon = nouveau_commerce()
+    code = code_de(salon)
+    gel = prestation(salon, "Gel", 21)
+    scanner(code, prenom=prenom, numero=numero, prestation_id=gel["id"], accord=True)
+    reculer(code, "+33" + numero[1:], 21)
+    assert salon.post("/api/sms/tournee").json()["envoyes"] == 1
+    return salon
+
+
+def test_une_vieille_reponse_n_est_pas_collee_a_un_sms_plus_recent():
+    """Le « Oui » de vendredi ne répond pas au SMS de mardi : il reste chez OVH."""
+    salon = relancee("Said", "0611110021")
+    vieux = (datetime.now(timezone.utc) - timedelta(days=4)).isoformat()
+    faux = FauxOvh(recus={51: {"sender": "+33611110021", "message": "Oui", "creationDatetime": vieux}})
+    with SessionLocal() as db:
+        assert ovh.relever_reponses(db, faux) == 0
+    assert faux.effaces == [] and salon.get("/api/reponses").json()["comptes"]["traiter"] == 0
+
+
+def test_la_reponse_garde_sa_vraie_date():
+    salon = relancee("Lina", "0611110022")
+    recue = datetime.now(timezone.utc) + timedelta(hours=3)
+    faux = FauxOvh(recus={52: {"sender": "+33611110022", "message": "Oui", "creationDatetime": recue.isoformat()}})
+    with SessionLocal() as db:
+        assert ovh.relever_reponses(db, faux) == 1
+    r = salon.get("/api/reponses").json()["traiter"][0]
+    assert abs(datetime.fromisoformat(r["recue_le"]) - recue) < timedelta(minutes=1)
+    assert r["sms"]["sorte"] == "relance"
+
+
+def test_un_vieux_stop_est_quand_meme_respecte():
+    salon = relancee("Manon", "0611110023")
+    vieux = (datetime.now(timezone.utc) - timedelta(days=4)).isoformat()
+    faux = FauxOvh(recus={53: {"sender": "+33611110023", "message": "STOP", "creationDatetime": vieux}})
+    with SessionLocal() as db:
+        assert ovh.relever_reponses(db, faux) == 1
+        assert db.get(Client, trouver(salon, "manon")["id"]).stop is True
+    assert salon.get("/api/reponses").json()["stop"][0]["sms"] is None
+
+
+def test_la_date_d_ovh_se_lit_avec_ou_sans_fuseau():
+    attendu = datetime(2026, 12, 18, 11, 56, tzinfo=timezone.utc)
+    for texte in ("2026-12-18T12:56:00+01:00", "2026-12-18T12:56:00", "2026-12-18T11:56:00Z"):
+        assert ovh.moment_recu({"creationDatetime": texte}) == attendu
+    assert ovh.moment_recu({}) is None
+
+
+def test_les_sms_du_numero_court_portent_la_mention_stop():
+    from app import sms as moteur
+    for texte in (moteur.texte_relance("Barbeur", "Said", "Coupe", 21), moteur.texte_accueil("Barbeur", "Said", None)):
+        assert texte.endswith("STOP = plus de SMS") and moteur.morceaux(moteur.avec_place_stop(texte)) == 1
+
+
+def test_une_reponse_n_est_jamais_rangee_deux_fois():
+    """On lit OVH toutes les 30 secondes : si l'effacement échoue, la réponse ne doit pas revenir en double."""
+    salon = relancee("Zoe", "0611110024")
+    recue = (datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat()
+
+    class EffacementEnPanne(FauxOvh):
+        panne = True
+
+        def delete(self, chemin):
+            if self.panne:
+                raise RuntimeError("OVH en panne")
+            super().delete(chemin)
+
+    faux = EffacementEnPanne(recus={61: {"sender": "+33611110024", "message": "Oui", "creationDatetime": recue}})
+    vues = {}
+    with SessionLocal() as db:
+        with pytest.raises(RuntimeError):
+            ovh.relever_reponses(db, faux, vues)
+        faux.panne = False
+        assert ovh.relever_reponses(db, faux, vues) == 0
+    assert faux.effaces == ["/sms/sms-test-1/incoming/61"]
+    assert salon.get("/api/reponses").json()["comptes"]["traiter"] == 1

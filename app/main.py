@@ -16,7 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import event
 
 from . import legal
-from .config import BASE_DIR, SECRET_KEY_FIXEE, SMS_TOURNEE_MINUTES, URL_PUBLIQUE
+from .config import BASE_DIR, SECRET_KEY_FIXEE, SMS_MODE, SMS_REPONSES_SECONDES, SMS_TOURNEE_MINUTES, URL_PUBLIQUE
 from .db import Base, ajouter_colonnes_manquantes, engine
 from .routers import affiche, agenda, auth, client, clientes, commerce, demandes, fermetures, importer, reponses, sms
 
@@ -25,8 +25,22 @@ logger = logging.getLogger("fidia")
 journal = logging.getLogger("fidia.sms")
 
 
+REPONSES_VUES: dict = {}  # réponses OVH déjà lues (voir ovh.relever_reponses)
+
+
+def reponses_une_fois() -> None:
+    """Entre deux tournées : juste les réponses des clients, et l'e-mail au commerçant s'il y en a."""
+    from .db import SessionLocal
+    from .mails import tournee_mails
+    from .ovh import relever_reponses
+    with SessionLocal() as db:
+        recues = relever_reponses(db, vues=REPONSES_VUES)
+        if recues:
+            journal.info("OVH : %s réponse(s)", recues)
+            tournee_mails(db)
+
+
 def tournee_une_fois() -> None:
-    from .config import SMS_MODE
     from .db import SessionLocal
     from .sms import tournee
     with SessionLocal() as db:
@@ -34,7 +48,7 @@ def tournee_une_fois() -> None:
             # D'abord les réponses et les STOP : on ne relance pas quelqu'un qui vient de dire STOP.
             from .ovh import relever_reponses, relire_liste_noire
             try:
-                recues, stops = relever_reponses(db), relire_liste_noire(db)
+                recues, stops = relever_reponses(db, vues=REPONSES_VUES), relire_liste_noire(db)
                 if recues or stops:
                     journal.info("OVH : %s réponse(s), %s STOP", recues, stops)
             except Exception:
@@ -61,13 +75,22 @@ def tournee_une_fois() -> None:
 
 
 async def tournee_reguliere() -> None:
-    """Toutes les quelques minutes, la tournée des SMS (elle ne fait rien hors des heures d'envoi)."""
+    """Toutes les quelques minutes, la tournée des SMS (elle ne fait rien hors des heures d'envoi).
+    Entre deux tournées, on lit les réponses des clients toutes les 30 secondes. L'un après l'autre, jamais en
+    même temps : une réponse ne peut pas être rangée deux fois."""
     while True:
         try:
             await asyncio.to_thread(tournee_une_fois)
         except Exception:  # une erreur ne doit jamais arrêter le serveur
             journal.exception("La tournée des SMS a échoué")
-        await asyncio.sleep(SMS_TOURNEE_MINUTES * 60)
+        prochaine = time.monotonic() + SMS_TOURNEE_MINUTES * 60
+        while (reste := prochaine - time.monotonic()) > 0:
+            await asyncio.sleep(min(reste, SMS_REPONSES_SECONDES))
+            if SMS_MODE == "ovh" and time.monotonic() < prochaine:
+                try:
+                    await asyncio.to_thread(reponses_une_fois)
+                except Exception as exc:  # OVH ne répond pas : on réessaie dans 30 secondes
+                    journal.warning("Lecture des réponses OVH impossible : %s", exc)
 
 
 @asynccontextmanager

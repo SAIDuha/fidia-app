@@ -49,6 +49,8 @@ SMS_MODE = (os.getenv("SMS_MODE") or "simulation").lower()
 SMS_QUOTA_MOIS = int(os.getenv("SMS_QUOTA_MOIS") or "300")
 # La tournée des SMS tourne toute seule dans le serveur, toutes les N minutes (0 = jamais).
 SMS_TOURNEE_MINUTES = int(os.getenv("SMS_TOURNEE_MINUTES") or "10")
+# Les réponses des clients sont lues chez OVH bien plus souvent, toutes les N secondes.
+SMS_REPONSES_SECONDES = max(15, int(os.getenv("SMS_REPONSES_SECONDES") or "30"))
 # Clé secrète que le fournisseur de SMS ajoute à l'adresse des réponses reçues (?cle=…). Vide : adresse fermée.
 SMS_CLE_ENTRANT = os.getenv("SMS_CLE_ENTRANT") or ""
 

@@ -2279,7 +2279,7 @@
     var haut = el('div', 'cs-tel-haut');
     var rond = el('span', 'cs-tel-rond');
     rond.innerHTML = '<svg aria-hidden="true"><use href="#logo"/></svg>';
-    haut.append(rond, el('span', 'cs-tel-nom', x && x.sorte === 'accueil' ? commerce.nom : '36180'));
+    haut.append(rond, el('span', 'cs-tel-nom', x && /\/c\//.test(x.texte) ? 'FIDIA' : 'Numéro à 5 chiffres'));
     var fil = el('div', 'cs-tel-fil');
     tel.append(haut, fil);
     col.appendChild(tel);
@@ -2484,7 +2484,7 @@
     var haut = el('div', 'cs-tel-haut');
     var rond = el('span', 'cs-tel-rond');
     rond.innerHTML = '<svg aria-hidden="true"><use href="#logo"/></svg>';
-    haut.append(rond, el('span', 'cs-tel-nom', '36180'));
+    haut.append(rond, el('span', 'cs-tel-nom', 'Numéro à 5 chiffres'));
     var fil = el('div', 'cs-tel-fil');
     tel.append(haut, fil);
     col.appendChild(tel);
@@ -2518,6 +2518,7 @@
         actions.append(appeler, fait);
         col.appendChild(actions);
         col.appendChild(el('p', 'rp-note', r.traitee ? 'Déjà traité. Vous pouvez le remettre dans « À traiter ».' :
+          r.sms && r.sms.sorte === 'accueil' ? r.prenom + " répond à votre message d'accueil. Répondez-lui si besoin, puis cliquez sur « C'est fait »." :
           r.sorte === 'oui' ? "Fixez le créneau avec " + r.prenom + ", puis cliquez sur « C'est fait »." :
           "Lisez son message, répondez-lui si besoin, puis cliquez sur « C'est fait »."));
       }
@@ -2596,8 +2597,18 @@
     RP.redessin = setTimeout(dessinerReponses, 150);
   });
   MS_PETIT.addEventListener('change', function () { RP.ouvert = false; });
-  // La pastille de l'onglet Messages : au chargement, puis toutes les 2 minutes.
-  setInterval(function () { if (!document.hidden) chargerPastille(); }, 120000);
+  // La pastille de l'onglet Messages : toutes les 20 secondes, et dès qu'on revient sur la page.
+  // S'il y a du nouveau et que l'écran des réponses est ouvert, la liste se met à jour toute seule.
+  function guetterReponses() {
+    if (document.hidden) return;
+    Fidia.api('/api/reponses/compte').then(function (r) {
+      majPastille(r.a_traiter);
+      var ouvertes = MS.mode === 'reponses' && !document.getElementById('vue-messages').hidden;
+      if (ouvertes && RP.vue && !RP.q && r.a_traiter !== RP.vue.a_traiter) chargerReponses();
+    }).catch(function () {});
+  }
+  setInterval(guetterReponses, 20000);
+  document.addEventListener('visibilitychange', guetterReponses);
 
   // ---------- Comptoir ----------
 
@@ -3375,7 +3386,7 @@
     mot.setAttribute('aria-label', 'Changer quand le SMS part : ' + duree);
     mot.addEventListener('click', function () { ouvrirMenu(p, mot); });
     b1.append('Bonjour Sarah, cela fait ', mot, ' depuis votre ', el('b', '', p.nom.toLowerCase()),
-      '. Un créneau cette semaine ? Répondez OUI.', el('br'), el('span', 'ps-stop', 'STOP au 36xxx'));
+      '. Un créneau cette semaine ? Répondez OUI.', el('br'), el('span', 'ps-stop', 'STOP = plus de SMS'));
     fil.appendChild(b1);
     fil.appendChild(el('div', 'ps-moi', 'OUI'));
 

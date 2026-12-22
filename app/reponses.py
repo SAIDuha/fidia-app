@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -45,22 +45,34 @@ def sorte_de(texte: str) -> str:
 
 
 def recevoir(db: Session, telephone_brut: str, texte: str, moment: datetime | None = None) -> Reponse | None:
-    """Range une réponse reçue. Renvoie None si on ne sait pas à quel commerce elle va (aucun SMS envoyé à ce numéro)."""
+    """Range une réponse reçue. Renvoie None si on ne sait pas à quel commerce elle va (aucun SMS envoyé à ce numéro).
+
+    « moment » est la date où le client a répondu : la réponse va au dernier SMS parti AVANT, jamais à un SMS
+    parti après. Un STOP est toujours respecté, même si on ne retrouve pas le SMS auquel il répond."""
     telephone = normaliser_mobile(telephone_brut or "")
     texte = (texte or "").strip()[:640]
     if not telephone or not texte:
         return None
-    dernier = db.scalars(select(Sms).where(Sms.telephone == telephone, Sms.statut.in_(("simule", "envoye")))
-                         .order_by(Sms.le.desc(), Sms.id.desc()).limit(1)).first()
+    sorte = sorte_de(texte)
+    requete = select(Sms).where(Sms.telephone == telephone, Sms.statut.in_(("simule", "envoye"))) \
+        .order_by(Sms.le.desc(), Sms.id.desc()).limit(1)
+    dernier = db.scalars(requete).first()
+    repond_a = dernier
+    if moment is not None:
+        limite = moment + timedelta(minutes=2)  # petite marge : les horloges d'OVH et de Fidia peuvent différer
+        if db.bind.dialect.name == "sqlite":
+            limite = limite.replace(tzinfo=None)
+        repond_a = db.scalars(requete.where(Sms.le <= limite)).first()
+        if repond_a or sorte != "stop":
+            dernier = repond_a
     if not dernier:
         return None
     client = db.get(Client, dernier.client_id) if dernier.client_id else None
     if client is None or client.commerce_id != dernier.commerce_id:
         client = db.scalars(select(Client).where(Client.commerce_id == dernier.commerce_id,
                                                  Client.telephone == telephone)).first()
-    sorte = sorte_de(texte)
     moment = moment or maintenant()
-    reponse = Reponse(commerce_id=dernier.commerce_id, client_id=client.id if client else None, sms_id=dernier.id,
+    reponse = Reponse(commerce_id=dernier.commerce_id, client_id=client.id if client else None, sms_id=repond_a.id if repond_a else None,
                       telephone=telephone, texte=texte, sorte=sorte, recue_le=moment)
     if sorte == "stop":
         reponse.traitee_le = moment  # rien à faire pour la gérante

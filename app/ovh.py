@@ -4,13 +4,16 @@
   Un numéro court n'a pas le droit d'envoyer un lien : la relance n'en contient pas.
 - Message d'accueil : il contient un lien, il part donc depuis un nom d'expéditeur (OVH_EXPEDITEUR, ex. FIDIA),
   qu'il faut avoir créé et fait valider chez OVH. Le nom du commerce est déjà dans le texte.
-- OVH ajoute lui-même « STOP au 36xxx » à la fin de chaque SMS commercial.
+- OVH ajoute « STOP au 36xxx » aux SMS partis d'un nom, mais pas à ceux du numéro court : là, c'est Fidia qui l'écrit.
 - Les réponses : Fidia va les chercher chez OVH à chaque tournée (pas besoin d'adresse publique).
 - Les STOP envoyés au numéro d'OVH arrivent dans sa liste noire : Fidia la relit et coupe les SMS de ces clients.
 """
 from __future__ import annotations
 
 import logging
+
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
@@ -86,20 +89,42 @@ class EnvoyeurOvh(Envoyeur):
         return True, ""
 
 
-def relever_reponses(db: Session, client=None) -> int:
+def moment_recu(recu: dict) -> datetime | None:
+    """La vraie date de réception donnée par OVH, en heure universelle. Sans fuseau, c'est l'heure de Paris."""
+    try:
+        moment = datetime.fromisoformat(str(recu.get("creationDatetime") or "").replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=ZoneInfo("Europe/Paris"))
+    return moment.astimezone(timezone.utc)
+
+
+def relever_reponses(db: Session, client=None, vues: dict | None = None) -> int:
     """Va chercher chez OVH les SMS reçus (réponses au numéro court), les range dans Fidia, puis les efface chez OVH.
-    Une réponse qu'on ne peut rattacher à aucun SMS de Fidia reste chez OVH."""
+    Une réponse qu'on ne peut rattacher à aucun SMS de Fidia reste chez OVH.
+
+    « vues » retient, d'un passage à l'autre, les réponses déjà lues : comme on passe chaque minute, on ne relit pas
+    les mêmes, et une réponse rangée dont l'effacement a échoué n'est jamais rangée deux fois."""
     from .reponses import recevoir
 
     client = client or client_ovh()
     compte = compte_sms(client)
+    vues = vues if vues is not None else {}
     n = 0
     for ident in client.get(f"/sms/{compte}/incoming"):
+        if ident in vues:
+            if vues[ident] == "rangee":
+                client.delete(f"/sms/{compte}/incoming/{ident}")
+            continue
         recu = client.get(f"/sms/{compte}/incoming/{ident}")
-        if recevoir(db, str(recu.get("sender", "")), str(recu.get("message", ""))) is None:
+        if recevoir(db, str(recu.get("sender", "")), str(recu.get("message", "")),
+                    moment_recu(recu)) is None:
+            vues[ident] = "inconnue"
             continue  # personne à qui la rattacher (ex. réponse à un SMS de test) : on la laisse chez OVH
-        client.delete(f"/sms/{compte}/incoming/{ident}")
         n += 1
+        vues[ident] = "rangee"
+        client.delete(f"/sms/{compte}/incoming/{ident}")
     return n
 
 
