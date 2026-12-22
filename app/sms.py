@@ -295,6 +295,20 @@ def prevus_aujourd_hui(commerce: Commerce, db: Session, moment: datetime | None 
            [dict(x, sorte="relance") for x in a_relancer(commerce, db, heure_paris(moment).date())]
 
 
+def prochain_passage(moment: datetime | None = None) -> datetime:
+    """Le prochain passage de la tournée. Calé sur l'horloge (15 h 20, 15 h 30…) : on peut donc l'annoncer."""
+    pas = (config.SMS_TOURNEE_MINUTES or 10) * 60
+    secondes = en_utc(moment or maintenant()).timestamp()
+    return datetime.fromtimestamp((secondes // pas + 1) * pas, PARIS)
+
+
+def heure_de_depart(commerce: Commerce, jour: date, moment: datetime | None = None) -> str:
+    """L'heure exacte où partira un SMS prévu ce jour-là (« 15:20 »)."""
+    matin = datetime.combine(jour, time(commerce.sms_heure or 10), PARIS)
+    return max(matin, prochain_passage(moment)).strftime("%H:%M") if heure_paris(moment or maintenant()).date() == jour \
+        else matin.strftime("%H:%M")
+
+
 def prochaine_tournee(commerce: Commerce, moment: datetime | None = None) -> datetime:
     """Le prochain moment où des SMS peuvent partir pour ce commerce."""
     ici = heure_paris(moment or maintenant())
@@ -304,7 +318,7 @@ def prochaine_tournee(commerce: Commerce, moment: datetime | None = None) -> dat
         fin = datetime.combine(jour, time(HEURE_FIN), PARIS)
         if ferme_ce_jour(commerce, jour):
             continue
-        if ici < fin:
+        if prochain_passage(ici) < fin:  # après le dernier passage de la journée : le lendemain
             return max(debut, ici)
     return ici
 

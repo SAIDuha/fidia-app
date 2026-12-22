@@ -2152,7 +2152,7 @@
     txt.append(el('b', '', x.prenom), el('small', '', x.statut === 'quota' ? 'Bloqué' : x.statut === 'echec' ? 'Pas parti' :
       x.sorte === 'accueil' ? 'Accueil' : (x.prestation || 'Relance')));
     b.append(txt);
-    if (grand) b.appendChild(el('small', 'ms-etat', x.heure));
+    if (grand) b.appendChild(el('small', 'ms-etat', hFr(x.heure)));
     b.addEventListener('click', function () { MS.choisi = [d, i]; MS.ouvert = MS_PETIT.matches; dessinerSemaine(); });
     return b;
   }
@@ -2189,9 +2189,7 @@
         grille.appendChild(col);
         return;
       }
-      var sous = j.moment === 'passe' ? (j.partis + (j.partis > 1 ? ' partis' : ' parti')) :
-        j.moment === 'aujourdhui' ? (j.partis ? j.partis + (j.partis > 1 ? ' partis' : ' parti') + (j.prevus ? ', ' + j.prevus + ' à venir' : '') : j.prevus + ' à ' + v.heure + ' h') :
-        (j.prevus + (j.prevus > 1 ? ' prévus' : ' prévu'));
+      var sous = sousTitreJour(j);
       col.appendChild(el('p', 'cs-sous', j.sms.length ? sous : j.ferie ? j.ferie + ', rien ne part' : 'Rien'));
       var puces = el('div', 'cs-puces' + (grand ? ' ms-3col' : ''));
       j.sms.forEach(function (x, i) { puces.appendChild(msPuce(x, d, i, grand)); });
@@ -2249,9 +2247,10 @@
   }
 
   function sousTitreJour(j) {
-    var h = MS.vue.heure;
+    var suivant = j.sms.filter(function (x) { return x.statut === 'prevu'; })[0];
+    var h = suivant ? ' à ' + hFr(suivant.heure) : ' à venir';
     if (j.moment === 'passe') return j.partis + (j.partis > 1 ? ' partis' : ' parti');
-    if (j.moment === 'aujourdhui') return j.partis ? j.partis + (j.partis > 1 ? ' partis' : ' parti') + (j.prevus ? ', ' + j.prevus + ' à venir' : '') : j.prevus + ' à ' + h + ' h';
+    if (j.moment === 'aujourdhui') return j.partis ? j.partis + (j.partis > 1 ? ' partis' : ' parti') + (j.prevus ? ', ' + j.prevus + h : '') : j.prevus + h;
     return j.prevus + (j.prevus > 1 ? ' prévus' : ' prévu');
   }
 
@@ -2310,7 +2309,7 @@
     }
     var date = msDate(MS.vue.jours[MS.choisi[0]].date);
     var quand = el('div', 'cs-tel-heure');
-    quand.appendChild(el('b', '', MS_JOURS[MS.choisi[0]] + ' ' + date.getDate() + ' ' + MS_MOIS[date.getMonth()] + ' à ' + x.heure));
+    quand.appendChild(el('b', '', MS_JOURS[MS.choisi[0]] + ' ' + date.getDate() + ' ' + MS_MOIS[date.getMonth()] + ' à ' + hFr(x.heure)));
     fil.append(quand, el('div', 'cs-bulle', x.texte));
     var detail = el('div', 'ms-detail');
     [['À', x.prenom + ' · ' + x.telephone], ['Taille', x.morceaux + ' SMS'], ['État', x.etat]].forEach(function (l) {
@@ -2622,6 +2621,10 @@
   // S'il y a du nouveau et que l'écran des réponses est ouvert, la liste se met à jour toute seule.
   function guetterReponses() {
     if (document.hidden) return;
+    // Un SMS prévu vient de partir : l'écran de la semaine le montre tout seul.
+    if (MS.vue && MS.mode !== 'reponses' && !document.getElementById('vue-messages').hidden &&
+        Date.now() > new Date(MS.vue.passage).getTime() + 10000 &&
+        MS.vue.jours.some(function (j) { return j.moment === 'aujourdhui' && j.prevus; })) chargerMessages();
     Fidia.api('/api/reponses/compte').then(function (r) {
       majPastille(r.a_traiter);
       var ouvertes = MS.mode === 'reponses' && !document.getElementById('vue-messages').hidden;

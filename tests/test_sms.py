@@ -213,3 +213,23 @@ def test_la_semaine_passee_et_a_venir():
     assert loin["debut"] == loin["jusqu_a"] and all(j["sms"] == [] for j in loin["jours"])
     # Un autre commerce ne voit rien.
     assert all(j["sms"] == [] for j in nouveau_commerce().get(f"/api/sms/semaine?debut={jour_lea}").json()["jours"])
+
+
+def test_l_heure_annoncee_est_celle_du_vrai_depart():
+    """Le serveur passe toutes les 10 minutes, calé sur l'horloge : l'écran annonce l'heure exacte."""
+    from datetime import datetime
+    from app import sms as moteur
+    from app.models import Commerce
+    salon = Commerce(nom="X", metier="barbier", sms_heure=8, jours_fermes="")
+
+    def a(h, m, s=0):
+        return datetime(2026, 12, 22, h, m, s, tzinfo=moteur.PARIS)
+
+    jour = a(0, 0).date()
+    assert moteur.heure_de_depart(salon, jour, a(15, 17)) == "15:20"
+    assert moteur.heure_de_depart(salon, jour, a(15, 20)) == "15:30", "le passage de 15 h 20 vient de commencer"
+    assert moteur.heure_de_depart(salon, jour, a(7, 12)) == "08:00", "pas avant l'heure du commerçant"
+    assert moteur.heure_de_depart(salon, a(0, 0).date().replace(day=23), a(15, 17)) == "08:00"
+    # Après le dernier passage (19 h 50), ça part le lendemain matin, pas à 20 h.
+    assert moteur.prochaine_tournee(salon, a(19, 45)).day == 22
+    assert moteur.prochaine_tournee(salon, a(19, 55)) == datetime(2026, 12, 23, 8, 0, tzinfo=moteur.PARIS)

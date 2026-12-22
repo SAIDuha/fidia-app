@@ -113,7 +113,7 @@ def semaine(
             for x in sorted(prevus.get(jour, []), key=lambda x: (x["sorte"] != "accueil", x["prenom"])):
                 sms.append({
                     "id": None, "client_id": x["client_id"], "prenom": x["prenom"], "sorte": x["sorte"],
-                    "prestation": x["prestation"], "heure": f"{heure} h", "texte": x["texte"],
+                    "prestation": x["prestation"], "heure": moteur.heure_de_depart(commerce, jour, moment), "texte": x["texte"],
                     "telephone": telephone_lisible(x["telephone"]), "morceaux": moteur.morceaux(moteur.avec_place_stop(x["texte"])),
                     "etat": "Prévu", "statut": "prevu",
                 })
@@ -129,7 +129,7 @@ def semaine(
         "debut": debut.isoformat(), "cette_semaine": cette_semaine.isoformat(),
         "depuis": depuis.isoformat(), "jusqu_a": jusqu_a.isoformat(),
         "mode": SMS_MODE, "quota": SMS_QUOTA_MOIS, "utilises": moteur.sms_du_mois(commerce, db, moment),
-        "heure": heure, "jours": jours,
+        "heure": heure, "passage": moteur.prochain_passage(moment).isoformat(), "jours": jours,
     }
 
 

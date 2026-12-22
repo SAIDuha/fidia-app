@@ -7,6 +7,7 @@ import contextvars
 import logging
 import time
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
@@ -78,12 +79,14 @@ async def tournee_reguliere() -> None:
     """Toutes les quelques minutes, la tournée des SMS (elle ne fait rien hors des heures d'envoi).
     Entre deux tournées, on lit les réponses des clients toutes les 30 secondes. L'un après l'autre, jamais en
     même temps : une réponse ne peut pas être rangée deux fois."""
+    from .sms import prochain_passage
     while True:
         try:
             await asyncio.to_thread(tournee_une_fois)
         except Exception:  # une erreur ne doit jamais arrêter le serveur
             journal.exception("La tournée des SMS a échoué")
-        prochaine = time.monotonic() + SMS_TOURNEE_MINUTES * 60
+        # Calé sur l'horloge (15 h 20, 15 h 30…) : l'écran peut annoncer l'heure exacte du départ.
+        prochaine = time.monotonic() + (prochain_passage() - datetime.now(timezone.utc)).total_seconds()
         while (reste := prochaine - time.monotonic()) > 0:
             await asyncio.sleep(min(reste, SMS_REPONSES_SECONDES))
             if SMS_MODE == "ovh" and time.monotonic() < prochaine:
