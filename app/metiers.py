@@ -8,6 +8,7 @@ METIERS: dict[str, str] = {
     "barbier": "Barbier",
     "coiffure": "Salon de coiffure",
     "institut": "Institut de beauté",
+    "maquillage": "Dermopigmentation",
     "toiletteur": "Toiletteur",
     "garage": "Garage",
     "sport": "Salle de sport / coach",
@@ -47,6 +48,14 @@ PRESTATIONS_PAR_DEFAUT: dict[str, list[tuple[str, str, int, int]]] = {
         ("Épilations", "Sourcils", 15, 21),
         ("Corps", "Massage", 60, 42),
     ],
+    "maquillage": [
+        ("Visage", "Maquillage sourcils", 300, 365),
+        ("Visage", "Maquillage lèvres", 300, 365),
+        ("Visage", "Eye-liner", 250, 365),
+        ("Cuir chevelu", "Tricopigmentation", 500, 365),
+        ("Réparatrice", "Camouflage de cicatrices", 300, 365),
+        ("Suivi", "Retouche", 100, 365),
+    ],
     "toiletteur": [
         ("Toilettage", "Toilettage complet", 50, 56),
         ("Toilettage", "Bain", 30, 28),
@@ -72,3 +81,25 @@ PRESTATIONS_PAR_DEFAUT: dict[str, list[tuple[str, str, int, int]]] = {
     ],
     "autre": [],
 }
+
+
+# Durée habituelle, en minutes, tant que le commerçant n'a pas réglé la sienne.
+DUREE_PAR_DEFAUT = 60
+DUREES: dict[str, int] = {
+    "remplissage gel": 90, "remplissage résine": 90, "pose complète gel": 120, "semi-permanent mains": 60,
+    "semi-permanent pieds": 60, "beauté des pieds": 60, "dépose": 30, "nail art": 30,
+    "coupe": 30, "coupe enfant": 30, "coupe + barbe": 45, "barbe": 15,
+    "coupe femme": 60, "coupe homme": 30, "couleur": 120, "mèches": 150, "brushing": 45,
+    "soin du visage": 60, "épilation jambes": 45, "sourcils": 15, "massage": 60,
+    "maquillage sourcils": 150, "maquillage lèvres": 150, "eye-liner": 120, "tricopigmentation": 180, "camouflage de cicatrices": 120,
+    "toilettage complet": 90, "bain": 45, "coupe des griffes": 15,
+    "révision": 120, "vidange": 60, "changement de pneus": 60, "réparation": 120,
+    "séance de coaching": 60, "séance": 120, "retouche": 60, "contrôle de la vue": 30, "lentilles": 30,
+}
+
+
+def duree_de(prestation) -> int:
+    """La durée réglée par le commerçant, sinon celle du métier."""
+    if prestation is None:
+        return DUREE_PAR_DEFAUT
+    return prestation.duree or DUREES.get((prestation.nom or "").lower(), DUREE_PAR_DEFAUT)

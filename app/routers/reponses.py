@@ -28,6 +28,8 @@ def ligne(r: Reponse, client: Client | None, sms: Sms | None) -> dict:
         "telephone": telephone_lisible(r.telephone),
         "texte": r.texte,
         "sorte": r.sorte,
+        "issue": r.issue or "",
+        "suite": r.suite or "",
         "recue_le": en_paris(r.recue_le).isoformat(timespec="minutes"),
         "traitee": r.traitee_le is not None,
         "sms": {"texte": sms.texte, "sorte": sms.sorte, "le": en_paris(sms.le).isoformat(timespec="minutes")} if sms else None,

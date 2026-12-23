@@ -428,7 +428,7 @@ def test_import_trouve_les_colonnes(connecte):
     assert r.status_code == 200
     r = r.json()
     assert r["colonnes"] == ["Prénom", "Nom", "Portable", "Dernier RDV"]
-    assert r["devine"] == {"prenom": 0, "nom": 1, "telephone": 2}
+    assert r["devine"] == {"prenom": 0, "nom": 1, "telephone": 2, "visite": 3, "prestation": None}
     assert len(r["lignes"]) == 5
 
 

@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
-from .models import Client, NumeroStop, RendezVous, Reponse, Sms, Visite, empreinte_numero, maintenant
+from .models import Client, NumeroStop, Proposition, RendezVous, Reponse, Sms, Visite, empreinte_numero, maintenant
 
 DUREE_CONSERVATION = timedelta(days=3 * 365)
 
@@ -32,6 +32,7 @@ def oublier_anciens(db: Session, moment: datetime | None = None) -> int:
     for debut in range(0, len(ids), 500):
         lot = ids[debut:debut + 500]
         sms = select(Sms.id).where(Sms.client_id.in_(lot))
+        db.execute(delete(Proposition).where(Proposition.client_id.in_(lot)))
         db.execute(delete(Reponse).where((Reponse.client_id.in_(lot)) | (Reponse.sms_id.in_(sms))))
         db.execute(delete(Sms).where(Sms.client_id.in_(lot)))
         db.execute(delete(RendezVous).where(RendezVous.client_id.in_(lot)))
@@ -50,6 +51,7 @@ def supprimer_client(client: Client, db: Session) -> None:
     if client.stop:  # il ne voulait plus de SMS : on s'en souvient, sans garder son numéro
         db.add(NumeroStop(commerce_id=client.commerce_id, empreinte=numero))
     sms = select(Sms.id).where(Sms.client_id == client.id)
+    db.execute(delete(Proposition).where(Proposition.client_id == client.id))
     db.execute(delete(Reponse).where((Reponse.client_id == client.id) | (Reponse.sms_id.in_(sms))))
     db.execute(update(Sms).where(Sms.client_id == client.id)
                .values(client_id=None, telephone="", texte="", cle=None, prestation=""))

@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from .. import sms as moteur
 from ..config import SMS_MODE, SMS_QUOTA_MOIS
 from ..db import get_db
-from ..models import Client, Commerce, Sms
+from ..models import Client, Commerce, Proposition, Sms
 from ..security import commerce_connecte
 from .clientes import en_paris, telephone_lisible
 
@@ -93,6 +93,9 @@ def semaine(
                        .order_by(Sms.le, Sms.id)).all()
     ids = {s.client_id for s in notes if s.client_id}
     prenoms = dict(db.execute(select(Client.id, Client.prenom).where(Client.id.in_(ids))).all()) if ids else {}
+    # La page où le client choisit son heure, pour les relances déjà parties.
+    pages = {i: f"/r/{c}" for i, c in db.execute(select(Proposition.sms_id, Proposition.code).where(
+        Proposition.sms_id.in_([s.id for s in notes]), Proposition.code.is_not(None)))} if notes else {}
     partis: dict[date, list[dict]] = {}
     for s in notes:
         ici = en_paris(s.le)
@@ -100,17 +103,26 @@ def semaine(
             "id": s.id, "client_id": s.client_id, "prenom": prenoms.get(s.client_id, "Client supprimé"),
             "sorte": s.sorte, "prestation": s.prestation, "heure": ici.strftime("%H:%M"),
             "texte": s.texte, "telephone": telephone_lisible(s.telephone), "morceaux": s.morceaux,
-            "etat": ETATS.get(s.statut, s.statut), "statut": s.statut,
+            "etat": ETATS.get(s.statut, s.statut), "statut": s.statut, "page": pages.get(s.id),
         })
 
     prevus = moteur.prevus_par_jour(commerce, db, moment) if fin >= aujourd_hui else {}
     heure = commerce.sms_heure or 10
+    grille = None
+    if commerce.agenda_actif and prevus:
+        from ..creneaux import Grille, preparer
+        grille = Grille(commerce, db, moment)
     jours = []
     for i in range(6):  # du lundi au samedi : rien ne part le dimanche
         jour = debut + timedelta(days=i)
         sms = list(partis.get(jour, []))
         if jour >= aujourd_hui:
             for x in sorted(prevus.get(jour, []), key=lambda x: (x["sorte"] != "accueil", x["prenom"])):
+                if grille and x["sorte"] == "relance":  # un aperçu : les vraies heures sont choisies à l'envoi
+                    depart = max(moteur.en_utc(moment), datetime.combine(jour, time(heure), moteur.PARIS).astimezone(moteur.UTC))
+                    libres, _ = grille.proposer(x["client_id"], x["prestation"], depart)
+                    if libres:
+                        x["texte"] = preparer(commerce.nom, x["prenom"], libres, depart)["texte"]
                 sms.append({
                     "id": None, "client_id": x["client_id"], "prenom": x["prenom"], "sorte": x["sorte"],
                     "prestation": x["prestation"], "heure": moteur.heure_de_depart(commerce, jour, moment), "texte": x["texte"],

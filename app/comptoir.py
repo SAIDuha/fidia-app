@@ -236,7 +236,8 @@ def tableau(commerce: Commerce, db: Session, periode: str = "mois", moment: date
         paquets.setdefault((s.sorte, en_paris(s.le).strftime("%H:%M")), []).append(s)
     for (sorte, _), liste in paquets.items():
         noms = [clients[s.client_id].prenom for s in liste if s.client_id in clients]
-        quoi = "a relancé" if sorte == "relance" else "a envoyé le message d'accueil à"
+        quoi = {"relance": "a relancé", "confirme": "a confirmé le rendez-vous de", "creneaux": "a proposé d'autres heures à",
+                "rappel": "a prévenu que vous rappelez"}.get(sorte, "a envoyé le message d'accueil à")
         evenements.append({"heure": liste[0].le, "sorte": "sms", "prenom": "Fidia",
                            "texte": f"{quoi} {len(liste)} client{'s' if len(liste) > 1 else ''} : " + ", ".join(noms[:8])
                            + (f" et {len(noms) - 8} autres" if len(noms) > 8 else ""), "euros": None})
@@ -262,7 +263,7 @@ def tableau(commerce: Commerce, db: Session, periode: str = "mois", moment: date
         if s.statut == "quota":
             comptes["bloques"] += 1
         elif s.statut in ("simule", "envoye"):
-            comptes["relances" if s.sorte == "relance" else "accueils"] += s.morceaux
+            comptes["accueils" if s.sorte == "accueil" else "relances"] += s.morceaux
     utilises = comptes["relances"] + comptes["accueils"]
     jours_mois = (fin_periode("mois", aujourd_hui.replace(day=1)) - aujourd_hui.replace(day=1)).days + 1
     projection = round(utilises / aujourd_hui.day * jours_mois) if utilises else 0

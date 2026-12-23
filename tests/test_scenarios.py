@@ -511,7 +511,7 @@ def test_trop_d_inscriptions_d_un_coup():
 def test_csv_google_sheets_virgules_utf8():
     salon = nouveau_commerce()
     lu = envoyer_fichier(salon, "Prénom,Nom,Téléphone\nSarah,Benali,0611223344\nInès,,+33755667788\n".encode("utf-8"), "export.csv").json()
-    assert lu["devine"] == {"prenom": 0, "nom": 1, "telephone": 2}
+    assert lu["devine"] == {"prenom": 0, "nom": 1, "telephone": 2, "visite": None, "prestation": None}
     assert lu["lignes"][1][0] == "Inès"
 
 

@@ -65,11 +65,13 @@
             <p class="ag-sous" id="ag-sous"></p>
           </div>
           <div class="ag-actions">
+            <button type="button" class="cs-mini" id="ag-auj" hidden>Cette semaine</button>
             <button type="button" class="cs-mini" id="ag-avant">Précédente</button>
             <button type="button" class="cs-mini" id="ag-apres">Suivante</button>
             <button type="button" class="ag-nouveau" id="ag-nouveau">Nouveau rendez-vous</button>
           </div>
         </div>
+        <div class="ag-bande" id="ag-bande" role="group" aria-label="Jour affiché"></div>
         <div class="ag-grille" id="ag-grille"></div>
         <div class="ag-pop" id="ag-pop" role="dialog" aria-label="Rendez-vous" hidden></div>
       </div>
@@ -323,17 +325,18 @@
             <h3>Ce que Fidia fait pour vous</h3>
             <label class="cm-avis">
               <input type="checkbox" name="agenda_actif">
-              <span class="cm-avis-txt"><b>Utiliser l'agenda Fidia</b><small>Notez vos rendez-vous dans Fidia. Un client qui a rendez-vous n'est pas relancé. Vous avez déjà Planity ou Booksy ? Laissez décoché.</small>
+              <span class="cm-avis-txt"><b>Utiliser l'agenda Fidia</b><small>Fidia propose vos heures libres et remplit votre agenda. Déjà sur Planity ou Booksy ? Laissez décoché.</small>
                 <span class="cm-places" id="cm-places">Clients en même temps <select class="input" name="places"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option></select></span>
+                <span class="cm-places" id="cm-pause"><span class="cm-mot">Votre pause</span> <select class="input" name="pause_debut" aria-label="Début de la pause"><option value="0">Aucune</option><option value="660">11 h</option><option value="690">11 h 30</option><option value="720">12 h</option><option value="750">12 h 30</option><option value="780">13 h</option><option value="810">13 h 30</option><option value="840">14 h</option><option value="870">14 h 30</option><option value="900">15 h</option><option value="930">15 h 30</option><option value="960">16 h</option></select><span id="cm-pause-fin">à <select class="input" name="pause_fin" aria-label="Fin de la pause"><option value="690">11 h 30</option><option value="720">12 h</option><option value="750">12 h 30</option><option value="780">13 h</option><option value="810">13 h 30</option><option value="840">14 h</option><option value="870">14 h 30</option><option value="900">15 h</option><option value="930">15 h 30</option><option value="960">16 h</option><option value="990">16 h 30</option></select></span></span>
               </span>
             </label>
             <label class="cm-avis">
               <input type="checkbox" name="bilan_mail">
-              <span class="cm-avis-txt"><b>Bilan de la semaine par mail</b><small>Le lundi matin, quand votre semaine a été bonne : clients revenus et euros ramenés. Gratuit, aucun SMS.</small></span>
+              <span class="cm-avis-txt"><b>Bilan de la semaine par mail</b><small>Le lundi matin : clients revenus et euros ramenés. Gratuit.</small></span>
             </label>
             <label class="cm-avis" id="cm-avis">
               <input type="checkbox" name="avis_actif">
-              <span class="cm-avis-txt"><b>Proposer un avis Google</b><small>Sur la carte du client, à partir de sa 2e visite, jusqu'à ce qu'il ait ouvert le lien. Aucun SMS en plus.</small></span>
+              <span class="cm-avis-txt"><b>Proposer un avis Google</b><small>Sur la carte du client, dès sa 2e visite. Aucun SMS en plus.</small></span>
             </label>
           </div>
         </form>

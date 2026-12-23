@@ -16,6 +16,7 @@ En mode « simulation » (par défaut), rien ne part vraiment : chaque SMS est s
 """
 from __future__ import annotations
 
+import heapq
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
@@ -171,27 +172,72 @@ def sms_du_mois(commerce: Commerce, db: Session, moment: datetime) -> int:
 
 # ---------- Qui relancer ----------
 
-def a_relancer(commerce: Commerce, db: Session, jour: date) -> list[dict]:
+# Les anciens clients importés : au plus 5 relances par jour. Sinon, 200 anciens clients recevraient leur SMS
+# le même matin : le commerçant ne pourrait pas tous les recevoir, et son mois de SMS serait vidé.
+REPRISES_PAR_JOUR = 5
+ACCUEIL_AVANT_REPRISE = timedelta(days=7)  # pas de relance juste après le petit mot d'accueil
+
+
+def cle_relance(l: dict) -> str:
+    return f"{'reprise' if l['_reprise'] else 'relance'}:{l['id']}:{l['derniere_visite']}"
+
+
+def jour_reprise(l: dict) -> date:
+    """Le premier jour où un ancien client importé peut être relancé."""
+    prevu = date.fromisoformat(l["prochain_sms"])
+    if l["_accueil_le"] is None:
+        return prevu
+    return max(prevu, heure_paris(l["_accueil_le"] + ACCUEIL_AVANT_REPRISE).date())
+
+
+def reprises_du_jour(commerce: Commerce, db: Session, moment: datetime) -> int:
+    """Combien de places il reste aujourd'hui pour les anciens clients importés."""
+    minuit = en_utc(datetime.combine(heure_paris(moment).date(), time(0), PARIS))
+    if db.bind.dialect.name == "sqlite":
+        minuit = minuit.replace(tzinfo=None)
+    parties = db.scalar(select(func.count(Sms.id)).where(
+        Sms.commerce_id == commerce.id, Sms.cle.like("reprise:%"), Sms.le >= minuit)) or 0
+    return max(0, REPRISES_PAR_JOUR - parties)
+
+
+def a_relancer(commerce: Commerce, db: Session, jour: date, moment: datetime | None = None) -> list[dict]:
     """Les clients dont le SMS est dû aujourd'hui (ou en retard), avec leur accord, pas encore relancés
     pour leur dernière visite."""
     from .routers.clientes import lignes  # import tardif : évite une boucle entre modules
 
     deja = set(db.scalars(select(Sms.cle).where(Sms.commerce_id == commerce.id, Sms.cle.is_not(None))))
     resultat = []
+    grille = None
+    if commerce.agenda_actif:  # la relance propose 3 heures libres de l'agenda
+        from .creneaux import Grille, preparer
+        moment = moment or maintenant()
+        grille = Grille(commerce, db, moment)
+    dues = []
+    reprises = []
     for l in lignes(commerce, db):
-        if not l["accord"] or not l["prochain_sms"]:
+        if not l["accord"] or not l["prochain_sms"] or date.fromisoformat(l["prochain_sms"]) > jour or cle_relance(l) in deja:
             continue
-        if date.fromisoformat(l["prochain_sms"]) > jour:
-            continue
-        cle = f"relance:{l['id']}:{l['derniere_visite']}"
-        if cle in deja:
-            continue
+        if l["_reprise"]:
+            if jour_reprise(l) <= jour:
+                reprises.append(l)
+        else:
+            dues.append(l)
+    # Les plus récents d'abord : ce sont eux qui ont le plus de chances de revenir.
+    reprises.sort(key=lambda l: (l["prochain_sms"], l["id"]), reverse=True)
+    if reprises:
+        dues += reprises[:reprises_du_jour(commerce, db, moment or maintenant())]
+    for l in dues:
+        cle = cle_relance(l)
         jours = (date.fromisoformat(l["prochain_sms"]) - date.fromisoformat(l["derniere_visite"])).days
         resultat.append({
             "client_id": l["id"], "prenom": l["prenom"], "telephone": l["_tel"], "cle": cle,
             "prestation": l["derniere_prestation"], "prevu_le": l["prochain_sms"],
             "texte": texte_relance(commerce.nom, l["prenom"], l["derniere_prestation"], max(1, jours)),
         })
+        if grille:
+            heures, duree = grille.proposer(l["id"], l["derniere_prestation"], moment)
+            if heures:  # agenda plein pour un mois : on garde « Répondez OUI »
+                resultat[-1].update(heures=heures, duree=duree, **preparer(commerce.nom, l["prenom"], heures, moment))
     return resultat
 
 
@@ -238,7 +284,7 @@ def tournee_commerce(commerce: Commerce, db: Session, moment: datetime | None = 
 
     utilises = sms_du_mois(commerce, db, moment)
     a_faire = [("accueil", x["expediteur"], x) for x in accueils_a_envoyer(commerce, db)] + \
-              [("relance", "court", x) for x in a_relancer(commerce, db, heure_paris(moment).date())]
+              [("relance", x.get("expediteur", "court"), x) for x in a_relancer(commerce, db, heure_paris(moment).date(), moment)]
     if a_faire and envoyeur is None:
         envoyeur = envoyeur_du_moment()  # on ne contacte le fournisseur que s'il y a quelque chose à envoyer
     for sorte, expediteur, x in a_faire:
@@ -263,6 +309,10 @@ def tournee_commerce(commerce: Commerce, db: Session, moment: datetime | None = 
         if ok and sorte == "accueil":
             db.get(Client, x["client_id"]).accueil_envoye_le = moment
         try:
+            if ok and x.get("heures"):
+                from .creneaux import noter_proposition
+                db.flush()  # pour connaître le numéro du SMS
+                noter_proposition(db, commerce.id, x["client_id"], sms.id, x["heures"], x["duree"], x["prestation"], moment=moment, code=x["code"])
             db.commit()  # noté tout de suite : un SMS parti n'est jamais renvoyé, même si le serveur s'arrête
         except IntegrityError:  # une autre tournée l'a noté entre-temps
             db.rollback()
@@ -292,7 +342,7 @@ def prevus_aujourd_hui(commerce: Commerce, db: Session, moment: datetime | None 
     """Ce qui partira à la prochaine tournée (pour l'écran du commerçant)."""
     moment = moment or maintenant()
     return [dict(x, sorte="accueil") for x in accueils_a_envoyer(commerce, db)] + \
-           [dict(x, sorte="relance") for x in a_relancer(commerce, db, heure_paris(moment).date())]
+           [dict(x, sorte="relance") for x in a_relancer(commerce, db, heure_paris(moment).date(), moment)]
 
 
 def prochain_passage(moment: datetime | None = None) -> datetime:
@@ -334,6 +384,31 @@ def jour_d_envoi(prevu: date | None, commerce: Commerce, moment: datetime | None
     return jour
 
 
+def etaler(reprises: list[dict], commerce: Commerce, db: Session, moment: datetime) -> dict[int, date]:
+    """Le jour de départ de chaque ancien client importé, 5 par jour au plus, comme le fera la tournée."""
+    departs: dict[int, date] = {}
+    if not reprises:
+        return departs
+    attente = sorted(reprises, key=jour_reprise)
+    prets: list[tuple[int, int]] = []  # le plus récent sort en premier
+    jour = jour_d_envoi(None, commerce, moment)
+    places = reprises_du_jour(commerce, db, moment) if jour == heure_paris(moment).date() else REPRISES_PAR_JOUR
+    i = 0
+    while i < len(attente) or prets:
+        if not prets and jour_reprise(attente[i]) > jour:
+            suivant = jour_d_envoi(jour_reprise(attente[i]), commerce, moment)
+            if suivant == jour:
+                break
+            jour, places = suivant, REPRISES_PAR_JOUR
+        while i < len(attente) and jour_reprise(attente[i]) <= jour:
+            heapq.heappush(prets, (-date.fromisoformat(attente[i]["prochain_sms"]).toordinal(), -attente[i]["id"]))
+            i += 1
+        for _ in range(min(places, len(prets))):
+            departs[-heapq.heappop(prets)[1]] = jour
+        jour, places = jour_d_envoi(jour + timedelta(days=1), commerce, moment), REPRISES_PAR_JOUR
+    return departs
+
+
 def prevus_par_jour(commerce: Commerce, db: Session, moment: datetime | None = None) -> dict[date, list[dict]]:
     """Tous les SMS prévus (une relance par client au plus, plus les messages d'accueil), rangés par jour d'envoi."""
     from .routers.clientes import lignes
@@ -343,14 +418,12 @@ def prevus_par_jour(commerce: Commerce, db: Session, moment: datetime | None = N
     jours: dict[date, list[dict]] = {}
     for x in accueils_a_envoyer(commerce, db):
         jours.setdefault(jour_d_envoi(None, commerce, moment), []).append(dict(x, sorte="accueil"))
-    for l in lignes(commerce, db):
-        if not l["accord"] or not l["prochain_sms"]:
-            continue
-        if f"relance:{l['id']}:{l['derniere_visite']}" in deja:
-            continue
+    attendus = [l for l in lignes(commerce, db) if l["accord"] and l["prochain_sms"] and cle_relance(l) not in deja]
+    departs = etaler([l for l in attendus if l["_reprise"]], commerce, db, moment)
+    for l in attendus:
         prevu = date.fromisoformat(l["prochain_sms"])
         jours_rythme = (prevu - date.fromisoformat(l["derniere_visite"])).days
-        jours.setdefault(jour_d_envoi(prevu, commerce, moment), []).append({
+        jours.setdefault(departs.get(l["id"]) or jour_d_envoi(prevu, commerce, moment), []).append({
             "sorte": "relance", "client_id": l["id"], "prenom": l["prenom"], "telephone": l["_tel"],
             "prestation": l["derniere_prestation"],
             "texte": texte_relance(commerce.nom, l["prenom"], l["derniere_prestation"], max(1, jours_rythme)),

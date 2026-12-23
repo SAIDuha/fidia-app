@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from .. import sms as moteur
 from ..carte import a_une_recompense, nombre_tampons, nouveau_code_recompense, tampons_sur_carte
 from ..db import get_db
+from ..metiers import duree_de
 from ..models import Client, Commerce, RendezVous, Visite, maintenant
 from ..security import commerce_connecte
 from .client import PARIS, nombre_visites, normaliser_mobile
@@ -67,6 +68,8 @@ def sortie(r: RendezVous) -> dict:
     debut = paris(r.debut)
     if r.venu_le:
         etat = "venu"
+    elif r.absent_le:
+        etat = "absent"
     elif debut + timedelta(minutes=r.duree) <= datetime.now(PARIS):
         etat = "a_verifier"   # l'heure est passée et personne n'a dit « venu »
     else:
@@ -75,7 +78,7 @@ def sortie(r: RendezVous) -> dict:
         "id": r.id, "jour": debut.date().isoformat(), "heure": debut.strftime("%H:%M"), "duree": r.duree,
         "client": {"id": r.client.id, "prenom": r.client.prenom, "nom": r.client.nom or "",
                    "telephone": telephone_lisible(r.client.telephone)},
-        "prestation_id": r.prestation_id, "prestation": r.prestation_nom or "", "etat": etat,
+        "prestation_id": r.prestation_id, "prestation": r.prestation_nom or "", "etat": etat, "par_sms": bool(r.par_sms),
     }
 
 
@@ -158,8 +161,9 @@ def semaine(debut: date | None = None, commerce: Commerce = Depends(commerce_con
         "lundi": lundi.isoformat(), "aujourdhui": aujourd_hui.isoformat(),
         "ouverture": commerce.heure_ouverture or 9, "fermeture": commerce.heure_fermeture or 19,
         "places": commerce.places or 1, "jours": jours,
+        "pause": [commerce.pause_debut, commerce.pause_fin] if commerce.pause_debut else None,
         "rendez_vous": [sortie(r) for r in rdv],
-        "prestations": [{"id": p.id, "nom": p.nom} for p in commerce.prestations],
+        "prestations": [{"id": p.id, "nom": p.nom, "duree": duree_de(p)} for p in commerce.prestations],
     }
 
 
@@ -200,7 +204,7 @@ def deplacer(rdv_id: int, donnees: Deplacement, commerce: Commerce = Depends(com
     debut = debut_de(donnees.jour, donnees.heure)
     verifier_creneau(commerce, db, debut, donnees.duree, sauf=r.id)
     p = prestation_de(commerce, donnees.prestation_id)
-    r.debut, r.duree = debut, donnees.duree
+    r.debut, r.duree, r.absent_le = debut, donnees.duree, None
     r.prestation_id, r.prestation_nom = (p.id, p.nom) if p else (None, "")
     db.commit()
     return sortie(r)
@@ -226,7 +230,20 @@ def venu(rdv_id: int, commerce: Commerce = Depends(commerce_connecte), db: Sessi
         if a_une_recompense(commerce) and tampons_sur_carte(nombre_visites(client, db) + 1, n) == n:
             visite.code_recompense = nouveau_code_recompense()
         db.add(visite)
-    r.venu_le = maintenant()
+    r.venu_le, r.absent_le = maintenant(), None
+    db.commit()
+    return sortie(r)
+
+
+@router.post("/{rdv_id}/absent")
+def absent(rdv_id: int, commerce: Commerce = Depends(commerce_connecte), db: Session = Depends(get_db)) -> dict:
+    """Il n'est pas venu : pas de visite ni de tampon, et Fidia peut de nouveau le relancer."""
+    r = rdv_a_moi(rdv_id, commerce, db)
+    if r.venu_le:
+        raise HTTPException(409, detail="Ce client est déjà noté comme venu.")
+    if paris(r.debut) > datetime.now(PARIS):
+        raise HTTPException(409, detail="Ce rendez-vous n'a pas encore eu lieu.")
+    r.absent_le = maintenant()
     db.commit()
     return sortie(r)
 

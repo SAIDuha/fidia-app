@@ -21,6 +21,7 @@ from ..config import BASE_DIR, COOKIE_SECURE
 from ..db import get_db
 from ..metiers import METIERS
 from ..models import Client, Commerce, Visite, maintenant
+from ..rdv import marquer_venu
 from ..triche import refus_tampon
 
 router = APIRouter(tags=["Page client"])
@@ -278,6 +279,7 @@ def enregistrer_visite(
             visite.code_recompense = nouveau_code_recompense()
         db.add(visite)
         nouvelle = True
+    marquer_venu(client, db)
     db.commit()
 
     poser_cookie(response, commerce, client)

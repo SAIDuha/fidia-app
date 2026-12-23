@@ -74,6 +74,8 @@ class CommerceModif(BaseModel):
     agenda_actif: bool | None = None
     heure_ouverture: int | None = Field(default=None, ge=0, le=23)
     heure_fermeture: int | None = Field(default=None, ge=1, le=24)
+    pause_debut: int | None = Field(default=None, ge=0, le=1440)  # minutes ; 0 = pas de pause
+    pause_fin: int | None = Field(default=None, ge=0, le=1440)
     places: int | None = Field(default=None, ge=1, le=10)
     bilan_mail: bool | None = None
     delai_tampons_jours: int | None = Field(default=None, ge=0, le=30)
@@ -90,6 +92,7 @@ class PrestationEntree(BaseModel):
     nom: str = Field(min_length=1, max_length=120)
     prix_centimes: int = Field(ge=0, le=10_000_000)
     rythme_jours: int = Field(ge=0, le=3650)  # 0 = pas de SMS
+    duree: int | None = Field(default=None, ge=5, le=600)  # minutes ; absente = inchangée
     categorie: str = Field(default="", max_length=60)
 
     @field_validator("nom")
@@ -122,9 +125,12 @@ class CommerceSortie(BaseModel):
     agenda_actif: bool = False
     heure_ouverture: int = 9
     heure_fermeture: int = 19
+    pause_debut: int = 0
+    pause_fin: int = 0
     places: int = 1
     bilan_mail: bool = True
     delai_tampons_jours: int = 3
+    relance_lien: bool = False  # la relance contient le lien pour choisir son heure (sinon : A, B, C, D)
     prestations: list[PrestationSortie]
 
 

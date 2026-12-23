@@ -4,7 +4,8 @@ from sqlalchemy.orm import Session
 
 from ..comptoir import tableau
 from ..db import get_db
-from ..metiers import METIERS
+from ..creneaux import par_lien
+from ..metiers import METIERS, duree_de
 from ..models import Commerce, Prestation
 from ..schemas import CommerceModif, CommerceSortie, PrestationEntree, PrestationSortie
 from ..security import commerce_connecte
@@ -25,13 +26,16 @@ def en_sortie(commerce: Commerce) -> CommerceSortie:
         agenda_actif=bool(commerce.agenda_actif),
         heure_ouverture=commerce.heure_ouverture or 9,
         heure_fermeture=commerce.heure_fermeture or 19,
+        pause_debut=commerce.pause_debut or 0,
+        pause_fin=commerce.pause_fin or 0,
         places=commerce.places or 1,
         bilan_mail=commerce.bilan_mail is not False,
         delai_tampons_jours=3 if commerce.delai_tampons_jours is None else commerce.delai_tampons_jours,
+        relance_lien=par_lien(),
         prestations=[
             PrestationSortie(
                 id=p.id, nom=p.nom, prix_centimes=p.prix_centimes,
-                rythme_jours=p.rythme_jours, categorie=p.categorie or "",
+                rythme_jours=p.rythme_jours, categorie=p.categorie or "", duree=duree_de(p),
             )
             for p in commerce.prestations
         ],
@@ -72,6 +76,12 @@ def modifier_moi(
     if fermeture <= ouverture:
         raise HTTPException(422, detail="L'heure de fermeture doit être après l'ouverture.")
     commerce.heure_ouverture, commerce.heure_fermeture = ouverture, fermeture
+    if donnees.pause_debut == 0:
+        commerce.pause_debut = commerce.pause_fin = None
+    elif donnees.pause_debut is not None:
+        if not donnees.pause_fin or donnees.pause_fin <= donnees.pause_debut:
+            raise HTTPException(422, detail="La fin de la pause doit être après son début.")
+        commerce.pause_debut, commerce.pause_fin = donnees.pause_debut, donnees.pause_fin
     if donnees.agenda_actif is not None:
         commerce.agenda_actif = donnees.agenda_actif
     if donnees.places is not None:
@@ -102,7 +112,7 @@ def ajouter_prestation(
     db.add(prestation)
     db.commit()
     db.refresh(prestation)
-    return PrestationSortie(id=prestation.id, **donnees.model_dump())
+    return PrestationSortie(id=prestation.id, **{**donnees.model_dump(), "duree": duree_de(prestation)})
 
 
 @router.put("/prestations/{prestation_id}", response_model=PrestationSortie)
@@ -117,8 +127,10 @@ def modifier_prestation(
     prestation.prix_centimes = donnees.prix_centimes
     prestation.rythme_jours = donnees.rythme_jours
     prestation.categorie = donnees.categorie
+    if donnees.duree is not None:
+        prestation.duree = donnees.duree
     db.commit()
-    return PrestationSortie(id=prestation.id, **donnees.model_dump())
+    return PrestationSortie(id=prestation.id, **{**donnees.model_dump(), "duree": duree_de(prestation)})
 
 
 @router.delete("/prestations/{prestation_id}", status_code=status.HTTP_204_NO_CONTENT)

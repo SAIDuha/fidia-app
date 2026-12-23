@@ -12,7 +12,7 @@ import html
 import logging
 from datetime import date, datetime, time, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from . import courriel
@@ -302,8 +302,10 @@ def reponses_clients(commerce: Commerce, reponses: list[Reponse], prenoms: dict[
 
     if len(reponses) == 1:
         nom = qui(reponses[0])
-        sujet = f"{nom} a répondu à votre SMS"
-        titre = f"{e(nom)} vous {orange('a répondu.')}"
+        faits = {"noté": "a pris rendez-vous", "déplacé": "a déplacé son rendez-vous", "annulé": "a annulé son rendez-vous"}
+        fait = next((v for k, v in faits.items() if (reponses[0].issue or "").startswith("Rendez-vous " + k)), None)
+        sujet = f"{nom} {fait}" if fait else f"{nom} a répondu à votre SMS"
+        titre = f"{e(nom)} {orange(fait + '.')}" if fait else f"{e(nom)} vous {orange('a répondu.')}"
     else:
         sujet = f"{len(reponses)} clients ont répondu à vos SMS"
         titre = f"{len(reponses)} clients vous {orange('ont répondu.')}"
@@ -312,14 +314,18 @@ def reponses_clients(commerce: Commerce, reponses: list[Reponse], prenoms: dict[
         ici = heure_paris(r.recue_le)
         quand = f"{ici.day} {MOIS[ici.month - 1]} à {ici.hour} h {ici.minute:02d}"
         bulles += bulle(f"{qui(r)} · {telephone_lisible(r.telephone)}", r.texte, quand)
-        lignes.append(f"- {qui(r)} ({telephone_lisible(r.telephone)}), {quand} : {r.texte}")
+        if r.issue:
+            bulles += para(e(r.issue), taille=14, marge="0 0 14px")
+        lignes.append(f"- {qui(r)} ({telephone_lisible(r.telephone)}), {quand} : {r.texte}" + (f" ({r.issue})" if r.issue else ""))
     if len(reponses) > 5:
         bulles += para(f"Et {len(reponses) - 5} autre{'s' if len(reponses) > 6 else ''} dans vos messages.", taille=14)
     lien = url("/espace.html#messages")
     corps = (para("Réponses à vos SMS Fidia :", marge="0 0 14px") + bulles
-             + para("Rappelez-les ou répondez depuis votre téléphone.", marge="12px 0 26px")
+             + (para("Rappelez-les ou répondez depuis votre téléphone.", marge="12px 0 26px")
+                if any(r.traitee_le is None for r in reponses) else para("Vous n'avez rien à faire.", marge="12px 0 26px"))
              + bouton("Voir mes messages", lien)
-             + note("Fidia ne répond jamais à votre place : c'est vous qui choisissez."))
+             + note("Fidia ne note que les heures libres de votre agenda." if commerce.agenda_actif
+                    else "Fidia ne répond jamais à votre place : c'est vous qui choisissez."))
     texte = "Réponses à vos SMS Fidia :\n\n" + "\n".join(lignes) + f"\n\nVos messages : {lien}\n\nFidia"
     return envoyer(commerce.email, sujet, texte, page(sujet, "Messages", titre, corps))
 
@@ -401,7 +407,8 @@ def tournee_mails(db: Session, moment: datetime | None = None, commerce_id: int 
                 if moment.tzinfo and db.bind.dialect.name == "sqlite":
                     depuis = depuis.replace(tzinfo=None)
                 nouvelles = db.scalars(select(Reponse).where(
-                    Reponse.commerce_id == commerce.id, Reponse.mail_le.is_(None), Reponse.traitee_le.is_(None),
+                    Reponse.commerce_id == commerce.id, Reponse.mail_le.is_(None),
+                    or_(Reponse.traitee_le.is_(None), Reponse.issue.like("Rendez-vous%")),
                     Reponse.sorte != "stop", Reponse.recue_le >= depuis).order_by(Reponse.recue_le)).all()
                 if nouvelles:
                     ids = {r.client_id for r in nouvelles if r.client_id}

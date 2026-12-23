@@ -75,7 +75,8 @@
 
   function dateDe(iso) { var p = iso.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
   function ecartJours(iso) { return Math.round((dateDe(iso) - dateDe(aujourdhui)) / 86400000); }
-  function dateCourteFr(iso) { var d = dateDe(iso); return d.getDate() + ' ' + MOIS_COURTS[d.getMonth()]; }
+  function dateCourteFr(iso) { var d = dateDe(iso); var an = d.getFullYear();
+    return d.getDate() + ' ' + MOIS_COURTS[d.getMonth()] + (Math.abs(Date.now() - d) > 300 * 86400000 && an !== new Date().getFullYear() ? ' ' + an : ''); }  // l'année seulement si elle est loin
   function finPhrase(texte) { return /\.$/.test(texte) ? texte : texte + '.'; }
   function nombreFr(n) { return n.toLocaleString('fr-FR'); }
   function ilYa(iso) {
@@ -637,7 +638,7 @@
       var heure = el('div', 'cs-tel-heure', 'SMS · ');
       heure.appendChild(el('b', '', jour));
       var duree = texteDuree(Math.max(1, Math.round((dateDe(c.prochain_sms) - dateDe(c.derniere_visite)) / 86400000)));
-      fil.append(heure, el('div', 'cs-bulle', 'Bonjour ' + c.prenom + ', cela fait ' + duree + ' depuis votre ' +
+      fil.append(heure, el('div', 'cs-bulle', commerce.agenda_actif ? 'Bonjour ' + c.prenom + ', on vous garde une place ?' + (commerce.relance_lien ? ' Choisissez votre heure : (le lien)' : '\nA, B, C = 3 heures libres de votre agenda\nD = autre') : 'Bonjour ' + c.prenom + ', cela fait ' + duree + ' depuis votre ' +
         (c.derniere_prestation || 'visite').toLowerCase() + '. Un créneau cette semaine ? Répondez OUI.'));
     } else {
       tel.classList.add('aucun');
@@ -1179,14 +1180,24 @@
   }
 
   function caseCertifie(quandChange) {
-    var lab = el('label', 'imp-coche');
-    var c = el('input');
-    c.type = 'checkbox';
-    var txt = el('span', '', 'Ce sont mes clients : ils sont déjà venus dans mon commerce.');
-    txt.appendChild(el('small', '', "Ils n'ont pas encore donné leur accord pour les SMS. Ils le donneront depuis leur carte de fidélité."));
-    lab.append(c, txt);
+    // Deux cases, jamais cochées d'avance : ce sont ses clients, et (s'il l'a vraiment) leur accord pour les SMS.
+    var bloc = el('div', 'imp-coches');
+    function ligne(texte, petit) {
+      var lab = el('label', 'imp-coche');
+      var c = el('input');
+      c.type = 'checkbox';
+      var txt = el('span', '', texte);
+      if (petit) txt.appendChild(el('small', '', petit));
+      lab.append(c, txt);
+      bloc.appendChild(lab);
+      return c;
+    }
+    var c = ligne('Ce sont mes clients : ils sont déjà venus dans mon commerce.');
+    var a = ligne('Ils ont accepté de recevoir mes SMS.', 'Cochez seulement si c\u2019est vrai : Fidia pourra alors les relancer. Sinon, ils accepteront depuis leur carte.');
+    a.checked = !!imp.accord;
+    a.addEventListener('change', function () { imp.accord = a.checked; });
     c.addEventListener('change', quandChange);
-    return { label: lab, input: c };
+    return { label: bloc, input: c };
   }
 
   // ----- 1. Déposer un fichier, ou taper à la main
@@ -1253,8 +1264,14 @@
     var tel = el('input'); tel.placeholder = '06 12 34 56 78'; tel.maxLength = 20; tel.inputMode = 'tel'; tel.autocomplete = 'off';
     var ajouter = el('button', 'pilule sombre', 'Ajouter');
     ajouter.type = 'submit';
-    form.append(prenom, nom, tel, ajouter);
-    var aide = el('p', 'imp-petit', 'Appuyez sur Entrée pour ajouter et passer à la suivante.');
+    // Sa dernière visite et ce qu'il a fait : facultatifs, mais c'est ce qui permet de le relancer au bon moment.
+    var visite = el('input'); visite.type = 'date'; visite.max = isoDe(new Date());
+    var champVisite = el('label', 'imp-champ', 'Dernière visite'); champVisite.appendChild(visite);
+    var presta = choix('prestation', [['', 'Aucune']].concat(commerce.prestations.map(function (p) { return [p.id, p.nom]; })), '');
+    presta.className = '';
+    var champPresta = el('label', 'imp-champ', 'Prestation'); champPresta.appendChild(presta);
+    form.append(prenom, nom, tel, champVisite, champPresta, ajouter);
+    var aide = el('p', 'imp-petit', 'Avec la date et la prestation, Fidia sait quand le relancer.');
     var erreur = el('p', 'imp-erreur');
     erreur.setAttribute('role', 'alert');
     var liste = el('div', 'imp-ajoutees');
@@ -1281,7 +1298,7 @@
         var retirer = el('button', '', 'Retirer');
         retirer.type = 'button';
         retirer.addEventListener('click', function () { imp.main.splice(imp.main.indexOf(c), 1); dessinerListe(); });
-        l.append(b, el('span', 'imp-nom', c.nom), el('small', '', c.telephone), retirer);
+        l.append(b, el('span', 'imp-nom', c.nom), el('small', '', c.telephone + (c.visite ? ' · ' + dateCourteFr(c.visite) : '')), retirer);
         liste.appendChild(l);
       });
       // Les plus anciennes restent dans la liste, mais on n'affiche que ce qui tient.
@@ -1296,8 +1313,9 @@
       if (!p) { erreur.textContent = 'Indiquez le prénom.'; prenom.focus(); return; }
       if (!numero) { erreur.textContent = "Ce numéro n'est pas un portable français (06 ou 07)."; tel.focus(); return; }
       if (imp.main.some(function (c) { return c.telephone === numero; })) { erreur.textContent = 'Ce numéro est déjà dans votre liste.'; tel.focus(); return; }
-      imp.main.push({ prenom: p, nom: nom.value.trim(), telephone: numero });
-      prenom.value = nom.value = tel.value = '';
+      if (visite.value && visite.value > visite.max) { erreur.textContent = 'Cette date n\u2019est pas encore passée.'; visite.focus(); return; }
+      imp.main.push({ prenom: p, nom: nom.value.trim(), telephone: numero, visite: visite.value, prestation_id: presta.value ? Number(presta.value) : null });
+      prenom.value = nom.value = tel.value = visite.value = '';  // la prestation reste : souvent la même
       prenom.focus();
       dessinerListe();
     });
@@ -1315,7 +1333,10 @@
       return {
         prenom: ch.prenom === null ? '' : l[ch.prenom],
         nom: ch.nom === null ? '' : l[ch.nom],
-        telephone: ch.telephone === null ? '' : l[ch.telephone]
+        telephone: ch.telephone === null ? '' : l[ch.telephone],
+        visite: ch.visite === null ? '' : l[ch.visite],
+        prestation: typeof ch.prestation === 'number' ? l[ch.prestation] : '',
+        prestation_id: typeof ch.prestation === 'string' ? Number(ch.prestation.slice(1)) : null
       };
     });
   }
@@ -1329,7 +1350,7 @@
     voir.type = 'button';
     voir.addEventListener('click', function () { if (imp.analyse) etapeLignes(); });
     infoFichier.append(el('b', '', imp.fichier), voir, changer, boutonAnnuler());
-    enteteImport(['Fidia a trouvé ', 'vos colonnes.'], 'Fidia a besoin de 3 informations. Vérifiez où il les a trouvées dans votre fichier.', infoFichier);
+    enteteImport(['Fidia a trouvé ', 'vos colonnes.'], 'Vérifiez où il a trouvé chaque information. Avec la date et la prestation, il sait quand les relancer.', infoFichier);
     zoneImport.textContent = '';
 
     var cartes = el('div', 'imp-cols');
@@ -1346,7 +1367,8 @@
     bas.append(cert.label, droite);
     zoneImport.append(cartes, ignorees, comptes, bas);
 
-    [['prenom', 'Prénom', 'obligatoire'], ['nom', 'Nom', 'facultatif'], ['telephone', 'Téléphone', 'obligatoire']].forEach(function (d) {
+    [['prenom', 'Prénom', 'obligatoire'], ['nom', 'Nom', 'facultatif'], ['telephone', 'Téléphone', 'obligatoire'],
+      ['visite', 'Dernière visite', 'facultatif'], ['prestation', 'Prestation', 'facultatif']].forEach(function (d) {
       var carte = el('div', 'imp-col');
       var t = el('div', 'imp-col-titre');
       t.append(d[1], el('span', '', d[2]));
@@ -1360,6 +1382,16 @@
       var aucune = el('option', '', 'Aucune colonne');
       aucune.value = '';
       menu.appendChild(aucune);
+      if (d[0] === 'prestation' && commerce.prestations.length) {  // pas dans le fichier : la même pour tous
+        var groupe = el('optgroup');
+        groupe.label = 'La même pour tous';
+        commerce.prestations.forEach(function (p) {
+          var op = el('option', '', p.nom);
+          op.value = 'p' + p.id;
+          groupe.appendChild(op);
+        });
+        menu.appendChild(groupe);
+      }
       menu.value = imp.choix[d[0]] === null ? '' : String(imp.choix[d[0]]);
       var valeurs = el('ul');
       carte.append(t, el('small', 'imp-col-sous', 'pris dans la colonne'), menu, valeurs);
@@ -1367,14 +1399,15 @@
       function remplir() {
         valeurs.textContent = '';
         var i = imp.choix[d[0]];
+        var fixe = typeof i === 'string' ? menu.options[menu.selectedIndex].textContent : null;
         imp.lignes.slice(0, 30).forEach(function (l) {
-          var v = i === null ? '' : l[i];
+          var v = fixe || (i === null ? '' : l[i]);
           valeurs.appendChild(v ? el('li', '', v) : el('li', 'imp-vide', 'vide'));
         });
         montrerCeQuiTient(valeurs);
       }
       menu.addEventListener('change', function () {
-        imp.choix[d[0]] = menu.value === '' ? null : Number(menu.value);
+        imp.choix[d[0]] = menu.value === '' ? null : menu.value.charAt(0) === 'p' ? menu.value : Number(menu.value);
         remplir();
         majIgnorees();
         analyser();
@@ -1383,7 +1416,7 @@
     });
 
     function majIgnorees() {
-      var utilisees = [imp.choix.prenom, imp.choix.nom, imp.choix.telephone];
+      var utilisees = [imp.choix.prenom, imp.choix.nom, imp.choix.telephone, imp.choix.visite, imp.choix.prestation];
       var reste = imp.colonnes.filter(function (_, i) { return utilisees.indexOf(i) === -1; });
       ignorees.textContent = '';
       if (reste.length) {
@@ -1409,7 +1442,7 @@
         imp.analyse = r;
         comptes.textContent = '';
         comptes.append(
-          compte('vert', r.pretes, 'prêts à ajouter'),
+          compte('vert', r.pretes, 'prêts à ajouter' + (r.a_relancer ? ', dont ' + nombreFr(r.a_relancer) + ' que Fidia saura relancer' : '')),
           compte('', r.deja, 'déjà chez vous, gardés tels quels'),
           compte('rouge', r.invalides, 'sans prénom ou sans portable, laissés de côté')
         );
@@ -1457,7 +1490,7 @@
       groupes[e.etat].push({ nom: nomAffiche, petit: petit });
     });
     var defs = [
-      { cle: 'pret', titre: 'Ajoutés', sous: 'Ils arriveront dans Clients, colonne Sans SMS', sombre: true },
+      { cle: 'pret', titre: 'Ajoutés', sous: 'Ils arriveront dans Clients', sombre: true },
       { cle: 'deja', titre: 'Déjà chez vous', sous: 'Même numéro : leur fiche ne change pas' },
       { cle: 'cote', titre: 'Laissés de côté', sous: 'Corrigez-les dans votre fichier si besoin' }
     ];
@@ -1543,7 +1576,7 @@
     erreur.textContent = '';
     try {
       imp.resultat = await Fidia.api('/api/import/ajouter', {
-        method: 'POST', body: { origine: origine, fichier: fichier, certifie: true, clientes: clientes }
+        method: 'POST', body: { origine: origine, fichier: fichier, certifie: true, accord: !!imp.accord, clientes: clientes }
       });
       etapeAccueil();
     } catch (err) {
@@ -1629,7 +1662,8 @@
     act.append(voir, encore);
     gauche.append(el('b', 'imp-grand', nombreFr(r.ajoutees)),
       el('h2', '', r.ajoutees > 1 ? 'clients ajoutés à Fidia.' : 'client ajouté à Fidia.'),
-      el('p', '', "Ils sont dans la colonne Sans SMS. Dès qu'un client accepte les SMS sur sa carte, il en sort et Fidia le relance au bon moment, tout seul."),
+      el('p', '', r.a_relancer ? 'Fidia saura relancer ' + nombreFr(r.a_relancer) + ' d\u2019entre eux au bon moment. Ceux dont la date est déjà passée partent petit à petit, 5 par jour au plus.' :
+        r.accord ? 'Leur accord SMS est noté. Fidia les relancera après leur prochaine visite.' : "Ils sont dans la colonne Sans SMS. Dès qu'un client accepte les SMS sur sa carte, il en sort et Fidia le relance au bon moment, tout seul."),
       act);
 
     var droite = el('div', 'imp-fin-d');
@@ -1646,7 +1680,8 @@
     etape(true, 1, 'Votre liste est dans Fidia', detail.join(', ') + '.');
     if (accueil) etape(true, 2, "Le message d'accueil est prêt", "Il part tout seul, à vos heures d'envoi, une seule fois par client.");
     else etape(false, 2, "Pas de message d'accueil", 'Ils découvriront leur carte en scannant votre affiche au comptoir.');
-    etape(false, 3, 'Ils acceptent les SMS', 'Depuis le lien du message, ou en scannant votre affiche.');
+    if (r.accord) etape(true, 3, 'Ils acceptent les SMS', 'Vous avez certifié leur accord. Ils peuvent toujours répondre STOP.');
+    else etape(false, 3, 'Ils acceptent les SMS', 'Depuis le lien du message, ou en scannant votre affiche.');
     grille.append(gauche, droite);
     zoneImport.appendChild(grille);
   }
@@ -1778,7 +1813,7 @@
   // La semaine en grille : une colonne par jour (lundi → samedi), les heures d'ouverture en lignes.
   // Couleur = où en est le rendez-vous : blanc à venir, vert venu, orange l'heure est passée sans « Venu ».
 
-  var AG = { lundi: null, d: null };
+  var AG = { lundi: null, d: null, jour: null };  // jour : celui qu'on regarde sur téléphone
   var AG_JOURS = ['Lun.', 'Mar.', 'Mer.', 'Jeu.', 'Ven.', 'Sam.'];
 
   function hFr(hhmm) {
@@ -1788,6 +1823,37 @@
   function minutesDe(hhmm) { var p = hhmm.split(':'); return Number(p[0]) * 60 + Number(p[1]); }
   function hhmm(min) { return String(Math.floor(min / 60)).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0'); }
   function dureeFr(min) { var h = Math.floor(min / 60), m = min % 60; return (h ? h + ' h' : '') + (m ? (h ? ' ' : '') + m + (h ? '' : ' min') : ''); }
+
+  // Deux rendez-vous en même temps : côte à côte, jamais l'un derrière l'autre.
+  function rangerCote(liste) {
+    var groupe = [], finGroupe = -1, sortie = [];
+    function clore() {
+      var n = groupe.reduce(function (m, x) { return Math.max(m, x.voie + 1); }, 0);
+      groupe.forEach(function (x) { x.voies = n; sortie.push(x); });
+      groupe = [];
+    }
+    liste.map(function (r) {
+      var deb = minutesDe(r.heure);
+      return { r: r, deb: deb, fin: deb + Math.max(r.duree, 30) };  // un rendez-vous court garde la place d'être lu
+    }).sort(function (a, b) { return a.deb - b.deb || b.fin - a.fin; }).forEach(function (x) {
+      if (x.deb >= finGroupe) { clore(); finGroupe = -1; }
+      var prises = groupe.filter(function (y) { return y.fin > x.deb; }).map(function (y) { return y.voie; });
+      x.voie = 0;
+      while (prises.indexOf(x.voie) !== -1) x.voie++;
+      groupe.push(x);
+      finGroupe = Math.max(finGroupe, x.fin);
+    });
+    clore();
+    return sortie;
+  }
+
+  // Pendant qu'on regarde l'agenda : un client qui scanne l'affiche passe à « venu » tout seul.
+  setInterval(function () {
+    if (document.hidden || !AG.d || document.getElementById('vue-agenda').hidden || !agPop.hidden) return;
+    Fidia.api('/api/agenda?debut=' + AG.lundi).then(function (r) {
+      if (agPop.hidden && r.lundi === AG.lundi && JSON.stringify(r) !== JSON.stringify(AG.d)) { AG.d = r; dessinerAgenda(); }
+    }).catch(function () {});
+  }, 30000);
 
   async function chargerAgenda(lundi) {
     try {
@@ -1801,30 +1867,54 @@
   function dessinerAgenda() {
     var d = AG.d;
     var auj = d.aujourdhui;
-    var lundiAuj = isoDe(new Date(dateDe(auj).getTime() - ((dateDe(auj).getDay() + 6) % 7) * 86400000));
+    var lundiAuj = msPlus(auj, -((dateDe(auj).getDay() + 6) % 7));
     var titre = document.getElementById('ag-titre');
     var cette = d.lundi === lundiAuj;
-    titre.innerHTML = 'Vos rendez-vous, <em>' + (cette ? 'cette semaine.' : 'semaine du ' + esc(dateCourteFr(d.lundi)) + '.') + '</em>';
+    titre.innerHTML = 'Vos rendez-vous, <em>' + (cette ? 'cette semaine.' : esc(finPhrase('semaine du ' + dateCourteFr(d.lundi)))) + '</em>';
     var n = d.rendez_vous.length;
     var aVerifier = d.rendez_vous.filter(function (r) { return r.etat === 'a_verifier'; }).length;
+    var seuls = d.rendez_vous.filter(function (r) { return r.par_sms; }).length;
     document.getElementById('ag-sous').textContent = (n ? n + ' rendez-vous' : 'Aucun rendez-vous') +
+      (seuls ? ' · ' + seuls + ' pris' + ' par SMS' : '') +
       (aVerifier ? ' · ' + aVerifier + ' à vérifier : venu ou pas ?' : '') +
       (d.places > 1 ? ' · ' + d.places + ' clients en même temps' : '');
-    document.getElementById('ag-avant').disabled = false;
+    document.getElementById('ag-auj').hidden = cette;
+    // Horaires changés depuis : un rendez-vous déjà pris en dehors reste visible.
+    var ouvre = d.ouverture, ferme = d.fermeture;
+    d.rendez_vous.forEach(function (r) {
+      ouvre = Math.min(ouvre, Math.floor(minutesDe(r.heure) / 60));
+      ferme = Math.min(24, Math.max(ferme, Math.ceil((minutesDe(r.heure) + r.duree) / 60)));
+    });
+    var debutMin = ouvre * 60, finMin = ferme * 60, total = finMin - debutMin;
 
-    var debutMin = d.ouverture * 60, finMin = d.fermeture * 60, total = finMin - debutMin;
+    // Téléphone : un jour à la fois.
+    if (!AG.jour || !d.jours.some(function (j) { return j.date === AG.jour; })) {
+      AG.jour = (d.jours.find(function (j) { return j.aujourdhui; }) || d.jours.find(function (j) { return !j.ferme; }) || d.jours[0]).date;
+    }
+    var bande = document.getElementById('ag-bande');
+    bande.textContent = '';
+    d.jours.forEach(function (j, i) {
+      var nb = d.rendez_vous.filter(function (r) { return r.jour === j.date; }).length;
+      var b = el('button', (j.date === AG.jour ? 'on' : '') + (j.ferme ? ' ferme' : ''));
+      b.type = 'button';
+      b.setAttribute('aria-pressed', j.date === AG.jour ? 'true' : 'false');
+      b.append(el('small', '', AG_JOURS[i]), el('b', '', String(dateDe(j.date).getDate())), el('i', nb ? 'plein' : ''));
+      b.setAttribute('aria-label', AG_JOURS[i] + ' ' + dateDe(j.date).getDate() + ', ' + nb + ' rendez-vous');
+      b.addEventListener('click', function () { AG.jour = j.date; dessinerAgenda(); });
+      bande.appendChild(b);
+    });
     var grille = document.getElementById('ag-grille');
     grille.textContent = '';
-    grille.style.setProperty('--heures', String(d.fermeture - d.ouverture));
+    grille.style.setProperty('--heures', String(ferme - ouvre));
     var heures = el('div', 'ag-heures');
     heures.appendChild(el('div', 'ag-coin'));
     var corpsH = el('div', 'ag-hcorps');
-    for (var h = d.ouverture; h < d.fermeture; h++) corpsH.appendChild(el('span', '', h + ' h'));
+    for (var h = ouvre; h < ferme; h++) corpsH.appendChild(el('span', '', h + ' h'));
     heures.appendChild(corpsH);
     grille.appendChild(heures);
 
     d.jours.forEach(function (j, i) {
-      var col = el('div', 'ag-col' + (j.aujourdhui ? ' auj' : ''));
+      var col = el('div', 'ag-col' + (j.aujourdhui ? ' auj' : '') + (j.date === AG.jour ? ' vu' : ''));
       col.appendChild(el('div', 'ag-jour', AG_JOURS[i] + ' ' + dateDe(j.date).getDate()));
       var corps = el('div', 'ag-corps' + (j.ferme ? ' ferme' : ''));
       if (j.ferme) {
@@ -1837,14 +1927,23 @@
           formulaireRdv({ jour: j.date, heure: hhmm(Math.min(min, finMin - 15)) });
         });
       }
-      d.rendez_vous.filter(function (r) { return r.jour === j.date; }).forEach(function (r) {
-        var deb = minutesDe(r.heure);
-        var b = el('button', 'ag-rdv ' + r.etat);
+      if (d.pause && !j.ferme) {  // on peut quand même y noter quelqu'un : le clic passe à travers
+        var pause = el('div', 'ag-pause', 'Pause');
+        pause.style.top = (100 * (d.pause[0] - debutMin) / total) + '%';
+        pause.style.height = (100 * (d.pause[1] - d.pause[0]) / total) + '%';
+        corps.appendChild(pause);
+      }
+      rangerCote(d.rendez_vous.filter(function (r) { return r.jour === j.date; })).forEach(function (x) {
+        var r = x.r, large = 100 / x.voies;
+        var b = el('button', 'ag-rdv ' + r.etat + (r.duree < 60 ? ' court' : '') + (r.par_sms ? ' par-sms' : ''));
         b.type = 'button';
-        b.style.top = (100 * (deb - debutMin) / total) + '%';
-        b.style.height = 'calc(' + (100 * r.duree / total) + '% - 4px)';
+        b.style.top = (100 * (x.deb - debutMin) / total) + '%';
+        b.style.height = 'calc(' + (100 * Math.max(r.duree, 30) / total) + '% - 4px)';
+        b.style.left = 'calc(' + (large * x.voie) + '% + 4px)';
+        b.style.width = 'calc(' + large + '% - ' + (x.voies > 1 ? 6 : 8) + 'px)';
         b.append(el('b', '', r.client.prenom + (r.client.nom ? ' ' + r.client.nom.charAt(0) + '.' : '')),
-          el('span', '', (r.prestation || hFr(r.heure)) + (r.etat === 'venu' ? ' · venu' : r.etat === 'a_verifier' ? ' · à vérifier' : '')));
+          el('span', '', hFr(r.heure) + (r.etat === 'venu' ? ' · venu' : r.etat === 'absent' ? ' · pas venu' : r.etat === 'a_verifier' ? ' · venu ?' :
+            r.par_sms ? ' · pris par SMS' : r.prestation ? ' · ' + r.prestation : '')));
         b.title = hFr(r.heure) + ' · ' + dureeFr(r.duree);
         b.addEventListener('click', function (e) { e.stopPropagation(); detailRdv(r); });
         corps.appendChild(b);
@@ -1855,11 +1954,12 @@
   }
 
   document.getElementById('ag-avant').addEventListener('click', function () {
-    chargerAgenda(isoDe(new Date(dateDe(AG.lundi).getTime() - 7 * 86400000)));
+    chargerAgenda(msPlus(AG.lundi, -7));
   });
   document.getElementById('ag-apres').addEventListener('click', function () {
-    chargerAgenda(isoDe(new Date(dateDe(AG.lundi).getTime() + 7 * 86400000)));
+    chargerAgenda(msPlus(AG.lundi, 7));
   });
+  document.getElementById('ag-auj').addEventListener('click', function () { AG.jour = AG.d.aujourdhui; chargerAgenda(AG.d.aujourdhui); });
   document.getElementById('ag-nouveau').addEventListener('click', function () { formulaireRdv({}); });
 
   var agPop = document.getElementById('ag-pop');
@@ -1954,18 +2054,29 @@
       setTimeout(function () { cherche.focus(); }, 30);
     }
 
-    var jours = d.jours.filter(function (j) { return !j.ferme; }).map(function (j, i) {
-      return [j.date, AG_JOURS[d.jours.indexOf(j)] + ' ' + dateCourteFr(j.date)];
-    });
-    var jourDefaut = (rdv && rdv.jour) || pre.jour || (jours.find(function (j) { return j[0] >= d.aujourdhui; }) || jours[0] || [''])[0];
+    // N'importe quel jour, pas seulement ceux de la semaine affichée.
+    var ici = new Date(), minutesIci = ici.getHours() * 60 + ici.getMinutes();
+    var ouverts = d.jours.filter(function (j) { return !j.ferme && (j.date > d.aujourdhui || (j.aujourdhui && minutesIci < d.fermeture * 60 - 15)); });
+    var vuTel = window.matchMedia('(max-width: 900px)').matches && ouverts.find(function (j) { return j.date === AG.jour; });
+    var jourDefaut = (rdv && rdv.jour) || pre.jour || (vuTel || ouverts[0] || { date: msPlus(AG.lundi, 7) }).date;
+    var selJour = el('input', 'input');
+    selJour.type = 'date'; selJour.required = true; selJour.value = jourDefaut;
+    // Aujourd'hui : on propose le prochain quart d'heure, pas une heure déjà passée.
+    var heureDefaut = jourDefaut === d.aujourdhui ? Math.max(d.ouverture * 60, Math.min(d.fermeture * 60 - 15, Math.ceil(minutesIci / 15) * 15)) : d.ouverture * 60;
     var heuresOpt = [];
     for (var m = d.ouverture * 60; m < d.fermeture * 60; m += 15) heuresOpt.push([hhmm(m), hFr(hhmm(m))]);
+    if (rdv && !heuresOpt.some(function (h) { return h[0] === rdv.heure; })) heuresOpt.unshift([rdv.heure, hFr(rdv.heure)]);
     var durees = [15, 30, 45, 60, 75, 90, 120, 150, 180, 240].map(function (x) { return [x, dureeFr(x)]; });
-    var selJour = choix('jour', jours, jourDefaut);
-    var selHeure = choix('heure', heuresOpt, (rdv && rdv.heure) || pre.heure || hhmm(d.ouverture * 60));
+    if (rdv && !durees.some(function (x) { return x[0] === rdv.duree; })) durees.push([rdv.duree, dureeFr(rdv.duree)]);
+    var selHeure = choix('heure', heuresOpt, (rdv && rdv.heure) || pre.heure || hhmm(heureDefaut));
     var selDuree = choix('duree', durees, (rdv && rdv.duree) || 60);
-    var selPresta = choix('prestation', [['', 'Sans prestation']].concat(d.prestations.map(function (p) { return [p.id, p.nom]; })),
+    var selPresta = choix('prestation', [['', 'Aucune']].concat(d.prestations.map(function (p) { return [p.id, p.nom]; })),
       rdv ? (rdv.prestation_id || '') : '');
+    // La durée de cette prestation, comme la dernière fois. Fidia s'en sert aussi pour proposer des heures.
+    selPresta.addEventListener('change', function () {
+      var p = d.prestations.find(function (x) { return String(x.id) === selPresta.value; });
+      if (p && p.duree && Array.prototype.some.call(selDuree.options, function (o) { return o.value === String(p.duree); })) selDuree.value = String(p.duree);
+    });
     var grille = el('div', 'ag-champs');
     grille.append(champAg('Jour', selJour), champAg('Heure', selHeure), champAg('Durée', selDuree), champAg('Prestation', selPresta));
     carte.append(grille, erreur);
@@ -1974,6 +2085,7 @@
     ok.type = 'button';
     ok.addEventListener('click', async function () {
       erreur.textContent = '';
+      if (!selJour.value) { erreur.textContent = 'Choisissez un jour.'; return; }
       var corps = { jour: selJour.value, heure: selHeure.value, duree: Number(selDuree.value),
         prestation_id: selPresta.value ? Number(selPresta.value) : null };
       if (!rdv) {
@@ -1986,7 +2098,8 @@
         await Fidia.api('/api/agenda' + (rdv ? '/' + rdv.id : ''), { method: rdv ? 'PUT' : 'POST', body: corps });
         fermerAgPop();
         Fidia.toast(rdv ? 'Rendez-vous déplacé' : 'Rendez-vous ajouté');
-        chargerAgenda();
+        AG.jour = corps.jour;
+        chargerAgenda(corps.jour);  // on montre la semaine où il est rangé
       } catch (err) {
         ok.disabled = false;
         if (!sortirSiDeconnecte(err)) erreur.textContent = err.message;
@@ -2001,7 +2114,7 @@
     var kv = el('div', 'ag-kv');
     [['Rendez-vous', AG_JOURS[(dateDe(r.jour).getDay() + 6) % 7] + ' ' + dateCourteFr(r.jour) + ' · ' + hFr(r.heure)],
      ['Durée', dureeFr(r.duree)], ['Prestation', r.prestation || '—'],
-     ['État', r.etat === 'venu' ? 'Venu' : r.etat === 'a_verifier' ? 'À vérifier' : 'À venir']].forEach(function (x) {
+     ['État', r.etat === 'venu' ? 'Venu' : r.etat === 'absent' ? 'Pas venu' : r.etat === 'a_verifier' ? 'À vérifier' : 'À venir']].forEach(function (x) {
       var c = el('div');
       c.append(el('small', '', x[0]), el('b', '', x[1]));
       kv.appendChild(c);
@@ -2009,7 +2122,9 @@
     carte.appendChild(kv);
     var note = el('p', 'ag-note');
     note.textContent = r.etat === 'venu' ? 'Sa visite et son tampon sont comptés.'
+      : r.etat === 'absent' ? 'Pas de visite ni de tampon.'
       : r.etat === 'a_verifier' ? 'L\u2019heure est passée. Est-il venu ? « Venu » compte sa visite et son tampon.'
+      : r.par_sms ? 'Pris par SMS, confirmé par Fidia. Si vous le déplacez ou l\u2019annulez, prévenez votre client : Fidia ne le fait pas.'
       : 'Tant que ce rendez-vous est à venir, Fidia ne le relance pas.';
     carte.appendChild(note);
     var erreur = el('p', 'erreur');
@@ -2027,6 +2142,18 @@
           } catch (err) { venu.disabled = false; if (!sortirSiDeconnecte(err)) erreur.textContent = err.message; }
         });
         actions.appendChild(venu);
+      }
+      if (r.etat === 'a_verifier') {
+        var pasVenu = el('button', 'cs-mini', 'Pas venu');
+        pasVenu.type = 'button';
+        pasVenu.addEventListener('click', async function () {
+          pasVenu.disabled = true;
+          try {
+            await Fidia.api('/api/agenda/' + r.id + '/absent', { method: 'POST' });
+            fermerAgPop(); Fidia.toast('Noté : pas venu'); chargerAgenda();
+          } catch (err) { pasVenu.disabled = false; if (!sortirSiDeconnecte(err)) erreur.textContent = err.message; }
+        });
+        actions.appendChild(pasVenu);
       }
       var deplacer = el('button', 'cs-mini', 'Déplacer');
       deplacer.type = 'button';
@@ -2150,7 +2277,7 @@
     if (MS.choisi && MS.choisi[0] === d && MS.choisi[1] === i) b.classList.add('on');
     var txt = el('span', 'txt');
     txt.append(el('b', '', x.prenom), el('small', '', x.statut === 'quota' ? 'Bloqué' : x.statut === 'echec' ? 'Pas parti' :
-      x.sorte === 'accueil' ? 'Accueil' : (x.prestation || 'Relance')));
+      { accueil: 'Accueil', confirme: 'Rendez-vous noté', creneaux: 'Autres heures', rappel: 'À rappeler' }[x.sorte] || x.prestation || 'Relance'));
     b.append(txt);
     if (grand) b.appendChild(el('small', 'ms-etat', hFr(x.heure)));
     b.addEventListener('click', function () { MS.choisi = [d, i]; MS.ouvert = MS_PETIT.matches; dessinerSemaine(); });
@@ -2299,7 +2426,7 @@
     var haut = el('div', 'cs-tel-haut');
     var rond = el('span', 'cs-tel-rond');
     rond.innerHTML = '<svg aria-hidden="true"><use href="#logo"/></svg>';
-    haut.append(rond, el('span', 'cs-tel-nom', x && /\/c\//.test(x.texte) ? 'FIDIA' : 'Numéro à 5 chiffres'));
+    haut.append(rond, el('span', 'cs-tel-nom', x && /\/[cr]\//.test(x.texte) ? 'FIDIA' : 'Numéro à 5 chiffres'));
     var fil = el('div', 'cs-tel-fil');
     tel.append(haut, fil);
     col.appendChild(tel);
@@ -2312,12 +2439,20 @@
     quand.appendChild(el('b', '', MS_JOURS[MS.choisi[0]] + ' ' + date.getDate() + ' ' + MS_MOIS[date.getMonth()] + ' à ' + hFr(x.heure)));
     fil.append(quand, el('div', 'cs-bulle', x.texte));
     var detail = el('div', 'ms-detail');
-    [['À', x.prenom + ' · ' + x.telephone], ['Taille', x.morceaux + ' SMS'], ['État', x.etat]].forEach(function (l) {
+    var infos = [['À', x.prenom + ' · ' + x.telephone], ['Taille', x.morceaux + ' SMS'], ['État', x.etat]];
+    if (x.statut === 'prevu' && /\nA = /.test(x.texte)) infos.push(['Heures', 'choisies à l\u2019envoi']);
+    if (x.statut === 'prevu' && /\/r\//.test(x.texte)) infos.push(['Lien', 'créé à l\u2019envoi']);
+    infos.forEach(function (l) {
       var ligne = el('div');
       ligne.append(el('span', '', l[0]), el('b', '', l[1]));
       detail.appendChild(ligne);
     });
     col.appendChild(detail);
+    if (x.page && x.client_id) {
+      var voir = el('a', 'pilule contour-clair ms-page', 'Voir la page du client');
+      voir.href = x.page; voir.target = '_blank'; voir.rel = 'noopener';
+      col.appendChild(voir);
+    }
     return col;
   }
 
@@ -2518,6 +2653,7 @@
         fil.append(quand, el('div', 'cs-bulle', r.sms.texte));
       }
       fil.appendChild(el('div', 'cs-bulle moi', r.texte));
+      if (r.suite) fil.appendChild(el('div', 'cs-bulle', r.suite));  // ce que Fidia a répondu tout seul
       // Comme sur un téléphone : on voit d'abord la réponse, en bas de la conversation.
       requestAnimationFrame(function () { fil.scrollTop = fil.scrollHeight; });
       if (r.sorte === 'stop') {
@@ -2537,7 +2673,7 @@
         });
         actions.append(appeler, fait);
         col.appendChild(actions);
-        col.appendChild(el('p', 'rp-note', r.traitee ? 'Déjà traité. Vous pouvez le remettre dans « À traiter ».' :
+        col.appendChild(el('p', 'rp-note', r.issue ? r.issue : r.traitee ? 'Déjà traité. Vous pouvez le remettre dans « À traiter ».' :
           r.sms && r.sms.sorte === 'accueil' ? r.prenom + " répond à votre message d'accueil. Répondez-lui si besoin, puis cliquez sur « C'est fait »." :
           r.sorte === 'oui' ? "Fixez le créneau avec " + r.prenom + ", puis cliquez sur « C'est fait »." :
           "Lisez son message, répondez-lui si besoin, puis cliquez sur « C'est fait »."));
@@ -2546,7 +2682,9 @@
     if (RP.vue.mode === 'simulation') {
       var essai = el('div', 'rp-test');
       essai.appendChild(el('span', '', r ? 'Test, comme si ' + r.prenom + ' répondait :' : 'Test, comme si le dernier client à avoir reçu un SMS répondait :'));
-      [['OUI', 'OUI'], ['STOP', 'STOP'], ['un message', 'Je peux samedi matin ?']].forEach(function (x) {
+      var lettres = r ? /\nA = /.test(r.suite || (r.sms ? r.sms.texte : '')) : commerce.agenda_actif;
+      (lettres ? [['A', 'A'], ['D', 'D'], ['STOP', 'STOP'], ['un message', 'Plutôt le soir ?']] :
+        [['OUI', 'OUI'], ['STOP', 'STOP'], ['un message', 'Je peux samedi matin ?']]).forEach(function (x) {
         var b = el('button', '', 'Simuler ' + x[0]);
         b.type = 'button';
         b.addEventListener('click', function () {
@@ -3249,7 +3387,7 @@
     var l = el(choisi ? 'div' : 'button', 'ps-item' + (choisi ? ' on' : ''));
     if (!choisi) {
       l.type = 'button';
-      l.append(el('span', 'n', p.nom), el('span', 'd', versEuros(p.prix_centimes) + ' €'));
+      l.append(el('span', 'n', p.nom), el('span', 'd', (commerce.agenda_actif ? dureeFr(p.duree) + ' · ' : '') + versEuros(p.prix_centimes) + ' €'));
       l.addEventListener('click', function () { choisir(p.id); });
       return l;
     }
@@ -3265,7 +3403,17 @@
     prix.append(champPrix, ' €');
     var suppr = el('button', 'ps-suppr', 'Supprimer');
     suppr.type = 'button';
-    l.append(nom, prix, suppr);
+    l.append(nom);
+    if (commerce.agenda_actif) {  // la durée sert à l'agenda et aux heures proposées
+      var durees = [15, 30, 45, 60, 75, 90, 120, 150, 180, 210, 240, 300, 360];
+      if (durees.indexOf(p.duree) === -1) { durees.push(p.duree); durees.sort(function (a, b) { return a - b; }); }
+      var selDuree = choix('duree', durees.map(function (x) { return [x, dureeFr(x)]; }), p.duree);
+      selDuree.className = 'ps-duree';
+      selDuree.setAttribute('aria-label', 'Durée de la prestation');
+      selDuree.addEventListener('change', function () { p.duree = Number(selDuree.value); sauverPrestation(p, true); });
+      l.append(selDuree);
+    }
+    l.append(prix, suppr);
 
     nom.addEventListener('input', function () {
       var v = nom.value.trim();
@@ -3332,7 +3480,7 @@
   var enCours = Promise.resolve();
   var minuteurs = {};
   function corpsDe(p) {
-    return { nom: p.nom, prix_centimes: p.prix_centimes, rythme_jours: p.rythme_jours, categorie: p.categorie || '' };
+    return { nom: p.nom, prix_centimes: p.prix_centimes, rythme_jours: p.rythme_jours, categorie: p.categorie || '', duree: p.duree };
   }
   function sauverPrestation(p, tout_de_suite) {
     clearTimeout(minuteurs[p.id]);
@@ -3402,19 +3550,32 @@
       return;
     }
     var duree = texteDuree(p.rythme_jours);
-    fil.appendChild(el('div', 'ps-quand', duree + ' après sa visite'));
+    var quandPs = el('div', 'ps-quand', duree + ' après sa visite');
+    fil.appendChild(quandPs);
 
     var b1 = el('div', 'ps-bulle');
     var mot = el('button', 'ps-mot', duree);
     mot.type = 'button';
     mot.setAttribute('aria-label', 'Changer quand le SMS part : ' + duree);
     mot.addEventListener('click', function () { ouvrirMenu(p, mot); });
+    if (commerce.agenda_actif) {  // la relance propose 3 heures libres de l'agenda
+      quandPs.textContent = '';
+      quandPs.append(mot, ' après sa visite');
+      b1.style.whiteSpace = 'pre-line';
+      if (commerce.relance_lien) {
+        b1.append(commerce.nom + ' : Bonjour Sarah, on vous garde une place ? Choisissez votre heure : ' + location.host + '/r/K7P2XMQA');
+        fil.append(b1, el('div', 'ps-quand', 'Elle touche le lien, choisit une heure libre, et c\u2019est dans votre agenda.'));
+        return;
+      }
+      b1.append(commerce.nom + ' : Bonjour Sarah, on vous garde une place ?\nA = jeudi 10h\nB = samedi 16h\nC = lundi 15h\nD = autre');
+      fil.append(b1, el('div', 'ps-moi', 'B'), el('div', 'ps-bulle', 'C\u2019est noté Sarah : samedi à 16h chez ' + commerce.nom + '. A samedi !'));
+      return;
+    }
     b1.append('Bonjour Sarah, cela fait ', mot, ' depuis votre ', el('b', '', p.nom.toLowerCase()),
       '. Un créneau cette semaine ? Répondez OUI.', el('br'), el('span', 'ps-stop', 'STOP = plus de SMS'));
     fil.appendChild(b1);
     fil.appendChild(el('div', 'ps-moi', 'OUI'));
-
-    fil.appendChild(el('div', 'ps-bulle', 'Merci Sarah ! ' + commerce.nom + ' vous recontacte très vite pour fixer votre rendez-vous.'));
+    fil.appendChild(el('div', 'ps-quand', 'Sarah arrive dans vos Réponses : à vous de la rappeler.'));
   }
 
   // ----- Le menu « quand le SMS part », à côté du téléphone
@@ -3545,6 +3706,7 @@
     coiffure: ['ciseaux', 'peigne', 'goutte', 'etoile'],
     onglerie: ['vernis', 'lime', 'etoile', 'goutte'],
     institut: ['pinceau', 'pot', 'fleur', 'goutte'],
+    maquillage: ['pinceau', 'pot', 'fleur', 'etoile'],
     toiletteur: ['patte', 'os', 'brosse', 'coeur'],
     garage: ['cle', 'roue', 'ecrou', 'voiture'],
     sport: ['haltere', 'chrono', 'bouteille', 'eclair'],
@@ -4046,6 +4208,22 @@
   // ---------- Mon commerce ----------
 
   var form = document.getElementById('form-commerce');
+
+  // La pause du commerçant : visible seulement avec l'agenda, et la fin toujours après le début.
+  function majPause() {
+    var actif = form.agenda_actif.checked, debut = Number(form.pause_debut.value);
+    document.getElementById('cm-places').hidden = !actif;
+    document.getElementById('cm-pause').hidden = !actif;
+    document.getElementById('cm-pause-fin').hidden = !debut;
+    if (debut && Number(form.pause_fin.value) <= debut) form.pause_fin.value = String(debut + (debut < 960 ? 60 : 30));
+  }
+  form.pause_debut.addEventListener('change', majPause);
+  // Ces réglages sont dans la ligne à cocher : toucher leur texte ne doit pas décocher l'agenda.
+  ['cm-places', 'cm-pause'].forEach(function (id) {
+    document.getElementById(id).addEventListener('click', function (e) { if (e.target.tagName !== 'SELECT') e.preventDefault(); });
+  });
+  form.pause_fin.addEventListener('change', majPause);
+
   var erreurCommerce = document.getElementById('erreur-commerce');
 
   // L'avis Google n'a de sens qu'avec un lien : sans lien, la case est grisée.
@@ -4059,11 +4237,11 @@
   // L'onglet Agenda n'existe que si l'agenda est activé. Les cases s'enregistrent tout de suite.
   function majAgendaOnglet() {
     document.getElementById('tab-agenda').hidden = !(commerce && commerce.agenda_actif);
-    document.getElementById('cm-places').hidden = !form.agenda_actif.checked;
+    majPause();
   }
   ['agenda_actif', 'avis_actif', 'places', 'bilan_mail'].forEach(function (n) {
     form[n].addEventListener('change', function () {
-      document.getElementById('cm-places').hidden = !form.agenda_actif.checked;
+      majPause();
       form.requestSubmit();
     });
   });
@@ -4085,6 +4263,8 @@
           agenda_actif: form.agenda_actif.checked,
           heure_ouverture: Number(form.heure_ouverture.value),
           heure_fermeture: Number(form.heure_fermeture.value),
+          pause_debut: Number(form.pause_debut.value),
+          pause_fin: Number(form.pause_fin.value),
           places: Number(form.places.value),
           bilan_mail: form.bilan_mail.checked,
           delai_tampons_jours: Number(form.delai_tampons_jours.value)
@@ -4369,6 +4549,9 @@
       form.heure_ouverture.value = String(commerce.heure_ouverture || 9);
       form.heure_fermeture.value = String(commerce.heure_fermeture || 19);
       form.places.value = String(commerce.places || 1);
+      form.pause_debut.value = String(commerce.pause_debut || 0);
+      form.pause_fin.value = String(commerce.pause_fin || 840);
+      majPause();
       form.bilan_mail.checked = commerce.bilan_mail !== false;
       var delai = commerce.delai_tampons_jours === undefined ? 3 : commerce.delai_tampons_jours;
       if (!form.delai_tampons_jours.querySelector('option[value="' + delai + '"]')) {

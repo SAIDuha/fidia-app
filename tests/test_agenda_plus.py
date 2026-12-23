@@ -212,3 +212,37 @@ def test_etats_des_rendez_vous():
     # Annuler un rendez-vous pas venu : il disparaît.
     assert salon.delete(f"/api/agenda/{a['id']}").status_code == 204
     assert all(x["id"] != a["id"] for x in salon.get(f"/api/agenda?debut={hier.isoformat()}").json()["rendez_vous"])
+
+
+def _a_l_instant(rdv_id, **ecart):
+    with SessionLocal() as db:
+        db.get(RendezVous, rdv_id).debut = datetime.now(timezone.utc) - timedelta(**ecart)
+        db.commit()
+
+
+def test_scanner_l_affiche_passe_le_rendez_vous_a_venu():
+    salon = nouveau_commerce()
+    jour = prochain_jour_ouvert(salon).isoformat()
+    a = rdv(salon, jour, "10:00", prenom="Ines", tel="0698123410").json()
+    autre = rdv(salon, jour, "15:00", prenom="Ines", tel="0698123410").json()  # un autre jour : on n'y touche pas
+    _a_l_instant(a["id"], seconds=1)
+    scanner(code_de(salon), prenom="Ines", numero="0698123410", accord=True)
+    with SessionLocal() as db:
+        assert db.get(RendezVous, a["id"]).venu_le is not None
+        assert db.get(RendezVous, autre["id"]).venu_le is None
+
+
+def test_pas_venu():
+    salon = nouveau_commerce()
+    jour = prochain_jour_ouvert(salon).isoformat()
+    a = rdv(salon, jour, "10:00").json()
+    assert salon.post(f"/api/agenda/{a['id']}/absent").status_code == 409, "il n'a pas encore eu lieu"
+    _a_l_instant(a["id"], hours=2)
+    r = salon.post(f"/api/agenda/{a['id']}/absent")
+    assert r.status_code == 200 and r.json()["etat"] == "absent"
+    fiche = salon.get(f"/api/clients/{a['client']['id']}").json()
+    assert fiche["visites"] in (0, []) and not fiche.get("rendez_vous")
+    # Une erreur ? On peut encore dire « Venu », ou le déplacer : il redevient à venir.
+    assert salon.put(f"/api/agenda/{a['id']}", json={"jour": jour, "heure": "11:00"}).json()["etat"] == "a_venir"
+    # Un autre commerce n'y touche pas.
+    assert nouveau_commerce().post(f"/api/agenda/{a['id']}/absent").status_code == 404

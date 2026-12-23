@@ -9,6 +9,7 @@ Le numéro court est le même pour tous les commerces : la réponse va au commer
 """
 from __future__ import annotations
 
+import logging
 import re
 import unicodedata
 from datetime import datetime, timedelta
@@ -18,6 +19,8 @@ from sqlalchemy.orm import Session
 
 from .models import Client, Reponse, Sms, maintenant
 from .routers.client import normaliser_mobile
+
+journal = logging.getLogger("fidia.reponses")
 
 MOTS_STOP = {"stop", "arret", "arreter", "arrete", "desabonner", "desabonnement", "desinscrire", "unsubscribe", "stopsms"}
 MOTS_OUI = {"oui", "ouii", "ouiii", "ouais", "ouai", "yes", "yep", "daccord", "dac", "ok", "okay", "volontiers", "go"}
@@ -44,7 +47,8 @@ def sorte_de(texte: str) -> str:
     return "autre"
 
 
-def recevoir(db: Session, telephone_brut: str, texte: str, moment: datetime | None = None) -> Reponse | None:
+def recevoir(db: Session, telephone_brut: str, texte: str, moment: datetime | None = None,
+             envoyeur=None) -> Reponse | None:
     """Range une réponse reçue. Renvoie None si on ne sait pas à quel commerce elle va (aucun SMS envoyé à ce numéro).
 
     « moment » est la date où le client a répondu : la réponse va au dernier SMS parti AVANT, jamais à un SMS
@@ -80,4 +84,11 @@ def recevoir(db: Session, telephone_brut: str, texte: str, moment: datetime | No
             client.stop = True
     db.add(reponse)
     db.commit()
+    if sorte != "stop":  # une lettre en réponse aux heures proposées : Fidia note le rendez-vous et confirme
+        try:
+            from .creneaux import traiter
+            traiter(db, reponse, client, envoyeur)
+        except Exception:  # la réponse est déjà rangée : au pire, le commerçant la lit lui-même
+            db.rollback()
+            journal.exception("Réponse automatique impossible")
     return reponse

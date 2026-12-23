@@ -64,6 +64,9 @@ class Commerce(Base):
     agenda_actif: Mapped[bool] = mapped_column(Boolean, default=False)
     heure_ouverture: Mapped[int] = mapped_column(Integer, default=9)
     heure_fermeture: Mapped[int] = mapped_column(Integer, default=19)
+    # Sa pause, en minutes depuis minuit (12 h 30 = 750). Vide : pas de pause, Fidia peut tout proposer.
+    pause_debut: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    pause_fin: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     places: Mapped[int] = mapped_column(Integer, default=1)
     # Anti-triche : nombre de jours minimum entre deux tampons pris en scannant l'affiche (0 = pas de délai).
     delai_tampons_jours: Mapped[int] = mapped_column(Integer, default=3)
@@ -101,6 +104,8 @@ class Prestation(Base):
     rythme_jours: Mapped[int] = mapped_column(Integer)
     # Catégorie, comme sur la carte des tarifs : « Remplissages », « Soins »…
     categorie: Mapped[str] = mapped_column(String(60), default="")
+    # Combien de temps elle dure, en minutes (agenda, heures proposées). Vide : la durée habituelle du métier.
+    duree: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
 
     commerce: Mapped[Commerce] = relationship(back_populates="prestations")
 
@@ -140,6 +145,8 @@ class ImportClientes(Base):
     nombre: Mapped[int] = mapped_column(Integer, default=0)
     # Le commerçant a coché « Ce sont mes clientes » à ce moment-là.
     certifie_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)
+    # Il a aussi certifié qu'ils ont accepté de recevoir ses SMS (jamais coché d'avance).
+    accord_certifie: Mapped[bool] = mapped_column(Boolean, default=False)
     # Le commerçant a demandé le message d'accueil (une seule fois par import).
     accueil_demande_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, default=None)
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)
@@ -172,6 +179,11 @@ class Client(Base):
     # Accord pour recevoir les SMS du commerce (jamais coché d'avance), et sa date.
     accord_sms: Mapped[bool] = mapped_column(Boolean, default=False)
     accord_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, default=None)
+    # Client importé : sa dernière visite d'avant Fidia, et sa prestation. Elle sert à le relancer au bon moment,
+    # sans compter comme un passage (ni tampon, ni chiffre d'affaires). Une vraie visite la remplace.
+    avant_le: Mapped[date | None] = mapped_column(Date, nullable=True, default=None)
+    avant_prestation_id: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    avant_prestation_nom: Mapped[str] = mapped_column(String(120), default="")
     # Le client a répondu STOP : plus aucun SMS.
     stop: Mapped[bool] = mapped_column(Boolean, default=False)
     # Garde la trace du téléphone du client (cookie) pour le reconnaître au scan suivant.
@@ -201,7 +213,7 @@ class NumeroStop(Base):
 @event.listens_for(Client, "before_insert")
 def _respecter_un_ancien_stop(_mapper, connexion, client: Client) -> None:
     """À la création d'un client, d'où qu'il vienne. S'il vient de cocher la case lui-même, son accord compte."""
-    if client.accord_sms or client.stop:
+    if client.stop or (client.accord_sms and client.origine in (None, "affiche")):  # un accord certifié par le commerçant ne suffit pas
         return
     if connexion.execute(select(NumeroStop.id).where(
             NumeroStop.commerce_id == client.commerce_id,
@@ -272,6 +284,8 @@ class Reponse(Base):
     telephone: Mapped[str] = mapped_column(String(20))
     texte: Mapped[str] = mapped_column(String(640))
     sorte: Mapped[str] = mapped_column(String(10))  # "oui" | "stop" | "autre"
+    issue: Mapped[str] = mapped_column(String(200), default="")   # ce que Fidia a fait tout seul (voir creneaux.py)
+    suite: Mapped[str] = mapped_column(String(640), default="")   # le SMS que Fidia a renvoyé
     traitee_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, default=None)
     mail_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, default=None)  # signalée par e-mail
     recue_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant, index=True)
@@ -318,9 +332,33 @@ class RendezVous(Base):
     debut: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     duree: Mapped[int] = mapped_column(Integer, default=60)  # minutes
     venu_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, default=None)
+    absent_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, default=None)
+    par_sms: Mapped[bool] = mapped_column(Boolean, default=False)  # pris tout seul, en répondant à une relance
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)
 
     client: Mapped["Client"] = relationship()
+
+
+class Proposition(Base):
+    """Les heures proposées à un client dans un SMS (A, B, C). Voir creneaux.py."""
+
+    __tablename__ = "propositions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    commerce_id: Mapped[int] = mapped_column(ForeignKey("commerces.id", ondelete="CASCADE"), index=True)
+    client_id: Mapped[int] = mapped_column(ForeignKey("clients.id", ondelete="CASCADE"), index=True)
+    sms_id: Mapped[int | None] = mapped_column(ForeignKey("sms.id", ondelete="SET NULL"), nullable=True, index=True)
+    # L'adresse de la page où il choisit son heure : fidiapro.fr/r/<code>
+    code: Mapped[str | None] = mapped_column(String(16), index=True, nullable=True, default=None)
+    creneaux: Mapped[str] = mapped_column(String(120))  # heure de Paris : « 2026-12-24T10:00,2026-12-26T16:00 »
+    duree: Mapped[int] = mapped_column(Integer, default=60)
+    prestation_nom: Mapped[str] = mapped_column(String(120), default="")
+    tour: Mapped[int] = mapped_column(Integer, default=1)        # 2 : il a déjà répondu « autre » une fois
+    etat: Mapped[str] = mapped_column(String(10), default="ouverte")  # « ouverte », « prise » ou « fermee »
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant, index=True)
+
+    def heures(self) -> list[datetime]:
+        return [datetime.fromisoformat(x) for x in self.creneaux.split(",") if x]
 
 
 class CodeEmail(Base):

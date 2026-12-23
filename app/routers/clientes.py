@@ -13,7 +13,8 @@ from ..carte import a_une_recompense, nombre_tampons, nouveau_code_recompense, t
 from ..menage import supprimer_client
 from ..triche import tampons_de_la_carte
 from ..db import get_db
-from ..models import Client, Commerce, ImportClientes, RendezVous, Reponse, Visite, maintenant
+from ..rdv import marquer_venu
+from ..models import Client, Commerce, ImportClientes, RendezVous, Reponse, Sms, Visite, maintenant
 from ..rythme import VISITES_MINIMUM, delai_relance, rythme_appris
 from ..security import commerce_connecte
 from .client import PARIS, deja_venu_aujourd_hui, nombre_visites
@@ -54,6 +55,11 @@ def aujourd_hui_paris() -> date:
     return datetime.now(PARIS).date()
 
 
+def trop_ancien(jour: date) -> bool:
+    """Plus de 3 ans sans nouvelles : on ne lui écrit plus (la même limite que sur la page Confidentialité)."""
+    return jour < en_paris(maintenant()).date() - timedelta(days=3 * 365)
+
+
 def lignes(commerce: Commerce, db: Session, client_id: int | None = None) -> list[dict]:
     """Toutes les clientes du commerce, en une seule requête : dernière visite, nombre de visites, prochain SMS.
 
@@ -85,7 +91,7 @@ def lignes(commerce: Commerce, db: Session, client_id: int | None = None) -> lis
     # Les prochains rendez-vous (agenda Fidia) : un client qui a rendez-vous n'est pas relancé.
     prochains_rdv: dict[int, datetime] = {}
     requete_rdv = select(RendezVous.client_id, RendezVous.debut).where(
-        RendezVous.commerce_id == commerce.id, RendezVous.venu_le.is_(None),
+        RendezVous.commerce_id == commerce.id, RendezVous.venu_le.is_(None), RendezVous.absent_le.is_(None),
         RendezVous.debut >= maintenant() - timedelta(hours=12)).order_by(RendezVous.debut.desc())
     if client_id is not None:
         requete_rdv = requete_rdv.where(RendezVous.client_id == client_id)
@@ -99,7 +105,10 @@ def lignes(commerce: Commerce, db: Session, client_id: int | None = None) -> lis
         vus.add(client.id)
         nb = nb or 0
         prochain, raison = None, ""
-        rythme_prestation = rythmes.get(derniere.prestation_id or -1, 0) if derniere is not None else 0
+        # Client importé, pas encore revenu : on part de sa dernière visite d'avant Fidia.
+        reprise = derniere is None and client.avant_le is not None
+        rythme_prestation = rythmes.get(derniere.prestation_id or -1, 0) if derniere is not None else \
+            rythmes.get(client.avant_prestation_id or -1, 0) if reprise else 0
         rythme_client = rythme_appris(jours_visite.get(client.id, []), rythme_prestation)
         rdv = prochains_rdv.get(client.id)
         if client.stop:
@@ -108,6 +117,13 @@ def lignes(commerce: Commerce, db: Session, client_id: int | None = None) -> lis
             raison = "Rendez-vous le " + date_courte(en_paris(rdv).date())
         elif not client.accord_sms:
             raison = "Pas d'accord SMS" if client.origine == "affiche" else "Pas encore d'accord SMS"
+        elif reprise and trop_ancien(client.avant_le):
+            raison = "Vu il y a plus de 3 ans"
+        elif reprise:
+            if rythme_prestation:
+                prochain = client.avant_le + timedelta(days=rythme_prestation)
+            else:
+                raison = "Prestation sans relance" if client.avant_prestation_id else "Prestation inconnue"
         elif derniere is None:
             raison = "Aucune visite"
         else:
@@ -126,8 +142,8 @@ def lignes(commerce: Commerce, db: Session, client_id: int | None = None) -> lis
             "visites": nb,
             "tampons": tampons_sur_carte(nb, n_carte),
             "tampons_total": n_carte,
-            "derniere_visite": en_paris(derniere.le).date().isoformat() if derniere else None,
-            "derniere_prestation": (derniere.prestation_nom or "Autre") if derniere else "",
+            "derniere_visite": en_paris(derniere.le).date().isoformat() if derniere else client.avant_le.isoformat() if reprise else None,
+            "derniere_prestation": (derniere.prestation_nom or "Autre") if derniere else (client.avant_prestation_nom or "") if reprise else "",
             "prochain_sms": prochain.isoformat() if prochain else None,
             # Son rythme : appris (3 jours de visite ou plus) ou, en attendant, celui de la prestation.
             "rythme": rythme_client,
@@ -138,7 +154,42 @@ def lignes(commerce: Commerce, db: Session, client_id: int | None = None) -> lis
             "stop": client.stop,
             "accord": bool(client.accord_sms and not client.stop),
             "_import_id": client.import_id,
+            "_reprise": reprise,
+            "_accueil_le": client.accueil_le,
         })
+    return resultat
+
+
+def lignes_ecran(commerce: Commerce, db: Session, client_id: int | None = None) -> list[dict]:
+    """Les lignes, avec ce qui va vraiment se passer : un client déjà relancé pour cette visite ne l'est plus,
+    et les anciens clients importés portent leur vrai jour de départ (5 par jour au plus)."""
+    from .. import sms as moteur
+    resultat = lignes(commerce, db, client_id)
+    attente = [l for l in resultat if l["accord"] and l["prochain_sms"]]
+    if not attente:
+        return resultat
+    requete = select(Sms.cle, Sms.le).where(Sms.commerce_id == commerce.id, Sms.cle.is_not(None))
+    if client_id is not None:
+        requete = requete.where(Sms.client_id == client_id)
+    parties = {cle: le for cle, le in db.execute(requete)}
+    reprises = []
+    for l in attente:
+        le = parties.get(moteur.cle_relance(l))
+        if le is not None:
+            l["prochain_sms"], l["sans_sms"] = None, "Relancé le " + date_courte(en_paris(le).date())
+        elif l["_reprise"]:
+            reprises.append(l)
+    if reprises:
+        moment = maintenant()
+        toutes = reprises
+        if client_id is not None:  # son jour dépend des autres
+            deja = set(db.scalars(select(Sms.cle).where(Sms.commerce_id == commerce.id, Sms.cle.like("reprise:%"))))
+            toutes = [l for l in lignes(commerce, db) if l["_reprise"] and l["accord"] and l["prochain_sms"]
+                      and moteur.cle_relance(l) not in deja]
+        departs = moteur.etaler(toutes, commerce, db, moment)
+        for l in reprises:
+            if l["id"] in departs:
+                l["prochain_sms"] = departs[l["id"]].isoformat()
     return resultat
 
 
@@ -173,7 +224,7 @@ def libelle_mois(cle: str, aujourd_hui: date) -> str:
 def vue(commerce: Commerce = Depends(commerce_connecte), db: Session = Depends(get_db)) -> dict:
     """Ce qu'il faut pour dessiner l'écran : le nombre de clientes par colonne et par mois."""
     aujourd_hui = aujourd_hui_paris()
-    toutes = lignes(commerce, db)
+    toutes = lignes_ecran(commerce, db)
     comptes = Counter(colonne_de(l, aujourd_hui) for l in toutes)
     mois = Counter(l["prochain_sms"][:7] for l in toutes if colonne_de(l, aujourd_hui) == "plus_tard")
     return {
@@ -196,7 +247,7 @@ def liste(
 ) -> dict:
     """Une page d'une colonne. « mois » = 2027-01 (ce mois) ou 2027-05+ (à partir de ce mois)."""
     aujourd_hui = aujourd_hui_paris()
-    choix = [l for l in lignes(commerce, db) if colonne_de(l, aujourd_hui) == colonne]
+    choix = [l for l in lignes_ecran(commerce, db) if colonne_de(l, aujourd_hui) == colonne]
     if mois:
         depuis = mois.endswith("+")
         cle = mois.rstrip("+")
@@ -223,7 +274,7 @@ def recherche(
         return {"total": 0, "clients": []}
     aujourd_hui = aujourd_hui_paris()
     trouves = []
-    for l in lignes(commerce, db):
+    for l in lignes_ecran(commerce, db):
         par_nom = texte in sans_accents(l["prenom"] + " " + l["nom"])
         par_numero = len(chiffres) >= 2 and (
             chiffres in l["telephone"].replace(" ", "") or chiffres in l["_tel"]
@@ -264,7 +315,7 @@ def filtre(
 ) -> dict:
     """Les clients d'une origine (importés, à la main, par l'affiche) ou d'un ajout précis, page par page."""
     aujourd_hui = aujourd_hui_paris()
-    choix = lignes(commerce, db)
+    choix = lignes_ecran(commerce, db)
     if origine:
         choix = [l for l in choix if l["origine"] == origine]
     if import_id is not None:
@@ -296,7 +347,7 @@ def client_a_moi(client_id: int, commerce: Commerce, db: Session) -> Client:
 
 
 def fiche(client: Client, commerce: Commerce, db: Session, page: int = 0) -> dict:
-    ligne = lignes(commerce, db, client.id)[0]
+    ligne = lignes_ecran(commerce, db, client.id)[0]
     visites = db.scalars(select(Visite).where(Visite.client_id == client.id).order_by(Visite.le.desc())).all()
     # La prestation habituelle : la plus fréquente ; à égalité, la plus récente.
     habituelle = Counter(v.prestation_nom or "Autre" for v in visites).most_common(1)
@@ -414,6 +465,7 @@ def ajouter_visite(
     if a_une_recompense(commerce) and tampons_sur_carte(nombre_visites(client, db) + 1, n) == n:
         visite.code_recompense = nouveau_code_recompense()
     db.add(visite)
+    marquer_venu(client, db)
     db.commit()
     return fiche(client, commerce, db)
 

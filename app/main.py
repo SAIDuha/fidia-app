@@ -19,7 +19,7 @@ from sqlalchemy import event
 from . import legal
 from .config import BASE_DIR, SECRET_KEY_FIXEE, SMS_MODE, SMS_REPONSES_SECONDES, SMS_TOURNEE_MINUTES, URL_PUBLIQUE
 from .db import Base, ajouter_colonnes_manquantes, engine
-from .routers import affiche, agenda, auth, client, clientes, commerce, demandes, fermetures, importer, reponses, sms
+from .routers import affiche, agenda, auth, client, clientes, commerce, demandes, fermetures, importer, reponses, reserver, sms
 
 logger = logging.getLogger("fidia")
 
@@ -234,6 +234,7 @@ app.include_router(fermetures.router)
 app.include_router(agenda.router)
 app.include_router(reponses.router)
 app.include_router(reponses.entrant)
+app.include_router(reserver.router)
 
 # L'interface du commerçant (pages HTML, CSS, JS). Toujours en dernier.
 

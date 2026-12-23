@@ -6,14 +6,15 @@ Le parcours, côté écran :
 3. il certifie que ce sont ses clientes et les ajoute (/ajouter) ;
 4. il peut leur envoyer un seul message d'accueil, avec le lien vers leur carte de fidélité (/accueil).
 
-On ne garde que le prénom, le nom (facultatif) et le portable. Une cliente ajoutée ainsi n'a pas donné
-son accord SMS : elle reste dans « Sans SMS » jusqu'à ce qu'elle l'accepte sur sa carte.
+On garde le prénom, le nom (facultatif), le portable et, si le commerçant les a, la date de la dernière visite
+et la prestation : Fidia sait alors quand relancer. Sans accord SMS certifié par le commerçant, un client
+ajouté reste dans « Sans SMS » jusqu'à ce qu'il l'accepte sur sa carte.
 """
 import csv
 import io
 import re
 import unicodedata
-from datetime import datetime
+from datetime import date, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field
@@ -46,6 +47,8 @@ def en_texte(valeur) -> str:
         valeur = int(valeur)
     if isinstance(valeur, datetime):
         return valeur.strftime("%d/%m/%Y")
+    if isinstance(valeur, date):
+        return valeur.strftime("%d/%m/%Y")
     return " ".join(str(valeur).split())
 
 
@@ -77,6 +80,36 @@ def lire_xlsx(contenu: bytes) -> list[list[str]]:
             break
     classeur.close()
     return lignes
+
+
+MOIS_ECRITS = {"janv": 1, "fev": 2, "mars": 3, "avr": 4, "mai": 5, "juin": 6, "juil": 7, "aout": 8, "sept": 9, "oct": 10, "nov": 11, "dec": 12}
+
+
+def date_importee(valeur: str) -> date | None:
+    """La date d'une case : 12/03/2025, 12.3.25, 2025-03-12, 12 mars 2025, mars 2025, 03/2025, ou un nombre Excel (45728).
+    None si ce n'est pas une date passée plausible."""
+    texte = sans_accents(" ".join((valeur or "").split()))
+    jour = mois = an = None
+    if m := re.match(r"(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)", texte):
+        an, mois, jour = map(int, m.groups())
+    elif m := re.match(r"(\d{1,2})[/.\- ](\d{1,2})[/.\- ](\d{4}|\d{2})(?!\d)", texte):
+        jour, mois, an = map(int, m.groups())
+    elif m := re.fullmatch(r"(\d{1,2})[/.\-](\d{4})", texte):
+        jour, mois, an = 1, int(m.group(1)), int(m.group(2))
+    elif m := re.search(r"(?:(\d{1,2})(?:er)? )?([a-z]{3,9})\.? (\d{4})", texte):
+        mois = next((n for debut, n in MOIS_ECRITS.items() if m.group(2).startswith(debut)), None)
+        jour, an = int(m.group(1) or 1), int(m.group(3))
+    elif re.fullmatch(r"[34]\d{4}", texte):
+        d = date(1899, 12, 30) + timedelta(days=int(texte))
+        jour, mois, an = d.day, d.month, d.year
+    if not mois or not jour or an is None:
+        return None
+    try:
+        d = date(an + 2000 if an < 100 else an, mois, jour)
+    except ValueError:
+        return None
+    from ..sms import heure_paris
+    return d if date(2000, 1, 1) <= d <= heure_paris(maintenant()).date() else None
 
 
 def ressemble_a_un_numero(valeur: str) -> bool:
@@ -132,11 +165,14 @@ def tableau(nom_fichier: str, contenu: bytes) -> tuple[list[str], list[list[str]
 
 
 MOTS_TELEPHONE = ("tel", "portable", "mobile", "phone", "gsm", "numero", "num")
+MOTS_VISITE = ("visite", "passage", "venu", "rdv", "rendez", "seance", "date")
+PAS_VISITE = ("naiss", "anniv", "creat", "crea", "inscri", "ajout", "birth", "prochain")
+MOTS_PRESTATION = ("prestation", "soin", "service", "acte", "type")
 MOTS_PRENOM = ("prenom", "first")
 MOTS_NOM = ("nom", "last", "famille", "surname")
 
 
-def deviner(titres: list[str], lignes: list[list[str]]) -> dict:
+def deviner(titres: list[str], lignes: list[list[str]], prestations=()) -> dict:
     """Où sont le prénom, le nom et le téléphone : d'abord d'après les titres, sinon d'après le contenu."""
     propres = [sans_accents(t) for t in titres]
 
@@ -164,7 +200,33 @@ def deviner(titres: list[str], lignes: list[list[str]]) -> dict:
         else:
             textes = [i for i in range(len(titres)) if i != telephone and part_de_numeros(i) < 0.1]
             prenom = textes[0] if textes else None
-    return {"prenom": prenom, "nom": nom, "telephone": telephone}
+    pris = {prenom, nom, telephone}
+
+    def part(i, test):
+        remplies = [l[i] for l in echantillon if l[i]]
+        return sum(bool(test(v)) for v in remplies) / len(remplies) if remplies else 0
+
+    # La dernière visite : une colonne de dates, jamais la date de naissance ni de création de la fiche.
+    dates = [i for i, t in enumerate(propres) if i not in pris and part(i, date_importee) >= 0.5
+             and not any(m in t for m in PAS_VISITE)
+             and (any(m in t for m in MOTS_VISITE) or re.fullmatch(r"colonne \d+", t))]
+    visite = next((i for i in dates if "derni" in propres[i]), dates[0] if dates else None)
+    # La prestation : une colonne qui porte ce nom, ou qui contient les prestations du commerce.
+    prestation = next((i for i in range(len(titres)) if i not in pris | {visite}
+                       and part(i, lambda v: trouver_prestation(v, prestations)) >= 0.5), None)
+    if prestation is None:
+        prestation = par_titre(MOTS_PRESTATION, sauf=tuple(pris | {visite}))
+    return {"prenom": prenom, "nom": nom, "telephone": telephone, "visite": visite, "prestation": prestation}
+
+
+def trouver_prestation(texte: str, prestations):
+    """« coupe femme + brushing » : la prestation du commerce qui ressemble le plus."""
+    cherche = sans_accents(" ".join((texte or "").split()))
+    if len(cherche) < 3:
+        return None
+    noms = sorted(((sans_accents(p.nom), p) for p in prestations), key=lambda x: -len(x[0]))
+    return next((p for n, p in noms if n == cherche), None) or \
+        next((p for n, p in noms if n in cherche), None) or next((p for n, p in reversed(noms) if cherche in n), None)
 
 
 @router.post("/lire")
@@ -180,7 +242,7 @@ async def lire(
     if not contenu:
         raise HTTPException(422, detail="Ce fichier est vide.")
     titres, lignes = tableau(nom, contenu)
-    return {"fichier": nom, "colonnes": titres, "lignes": lignes, "devine": deviner(titres, lignes)}
+    return {"fichier": nom, "colonnes": titres, "lignes": lignes, "devine": deviner(titres, lignes, commerce.prestations)}
 
 
 # ---------- Trier : prêtes, déjà là, à laisser de côté ----------
@@ -189,6 +251,9 @@ class ClienteEntree(BaseModel):
     prenom: str = Field(default="", max_length=200)
     nom: str = Field(default="", max_length=200)
     telephone: str = Field(default="", max_length=60)
+    visite: str = Field(default="", max_length=200)      # date de sa dernière visite
+    prestation: str = Field(default="", max_length=200)  # ce qu'il avait fait
+    prestation_id: int | None = None                     # ou la même pour tous, choisie sur l'écran
 
 
 def propre(texte: str, longueur: int = 40) -> str:
@@ -220,7 +285,10 @@ def trier(commerce: Commerce, db: Session, clientes: list[ClienteEntree]) -> dic
             etats.append({"etat": "deja", "raison": "en double dans le fichier"})
         else:
             vus.add(numero)
-            pretes.append({"prenom": prenom, "nom": propre(c.nom), "telephone": numero})
+            faite = next((p for p in commerce.prestations if p.id == c.prestation_id), None) \
+                or trouver_prestation(c.prestation, commerce.prestations)
+            pretes.append({"prenom": prenom, "nom": propre(c.nom), "telephone": numero,
+                           "avant_le": date_importee(c.visite), "faite": faite})
             etats.append({"etat": "pret", "raison": ""})
     return {"pretes": pretes, "deja": deja, "invalides": invalides, "etats": etats}
 
@@ -252,6 +320,8 @@ def analyser(donnees: Analyse, commerce: Commerce = Depends(commerce_connecte), 
         "invalides": len(tri["invalides"]),
         "exemples_invalides": tri["invalides"][:5],
         "etats": tri["etats"],
+        "datees": sum(1 for c in tri["pretes"] if c["avant_le"]),
+        "a_relancer": sum(1 for c in tri["pretes"] if c["avant_le"] and c["faite"] and c["faite"].rythme_jours),
     }
 
 
@@ -261,6 +331,7 @@ class Ajout(BaseModel):
     origine: str = Field(pattern="^(fichier|main)$")
     fichier: str = Field(default="", max_length=200)
     certifie: bool = False
+    accord: bool = False  # « Ils ont accepté de recevoir mes SMS » : certifié par le commerçant
     clientes: list[ClienteEntree] = Field(max_length=LIGNES_MAX)
 
 
@@ -274,6 +345,12 @@ def texte_accueil(prenom: str, commerce: Commerce, lien: str) -> str:
     from .. import sms as moteur
     texte = moteur.texte_accueil(commerce.nom, prenom, None if moteur.accueil_sans_lien() else lien)
     return moteur.avec_place_stop(texte).strip()
+
+
+def relancable(c: Client, commerce: Commerce) -> bool:
+    from .clientes import trop_ancien
+    p = next((p for p in commerce.prestations if p.id == c.avant_prestation_id), None)
+    return bool(c.avant_le and p and p.rythme_jours and not c.stop and not trop_ancien(c.avant_le))
 
 
 @router.post("/ajouter")
@@ -290,7 +367,7 @@ def ajouter(
     lot = ImportClientes(
         commerce_id=commerce.id, origine=donnees.origine,
         nom_fichier=donnees.fichier if donnees.origine == "fichier" else "",
-        nombre=len(tri["pretes"]),
+        nombre=len(tri["pretes"]), accord_certifie=donnees.accord,
     )
     db.add(lot)
     db.flush()
@@ -299,7 +376,10 @@ def ajouter(
     for c in tri["pretes"]:
         client = Client(
             commerce_id=commerce.id, prenom=c["prenom"], nom=c["nom"], telephone=c["telephone"],
-            origine=origine, import_id=lot.id,
+            origine=origine, import_id=lot.id, avant_le=c["avant_le"],
+            avant_prestation_id=c["faite"].id if c["faite"] else None,
+            avant_prestation_nom=c["faite"].nom if c["faite"] else "",
+            accord_sms=donnees.accord, accord_le=maintenant() if donnees.accord else None,
         )
         db.add(client)
         nouvelles.append(client)
@@ -310,6 +390,8 @@ def ajouter(
     return {
         "id": lot.id,
         "ajoutees": len(nouvelles),
+        "accord": donnees.accord,
+        "a_relancer": sum(1 for c in nouvelles if relancable(c, commerce)) if donnees.accord else 0,
         "deja": len(tri["deja"]),
         "invalides": len(tri["invalides"]),
         "accueil": {

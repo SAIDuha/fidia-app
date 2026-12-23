@@ -63,6 +63,7 @@
     coiffure: ['ciseaux', 'peigne', 'goutte', 'etoile'],
     onglerie: ['vernis', 'lime', 'etoile', 'goutte'],
     institut: ['pinceau', 'pot', 'fleur', 'goutte'],
+    maquillage: ['pinceau', 'pot', 'fleur', 'etoile'],
     toiletteur: ['patte', 'os', 'brosse', 'coeur'],
     garage: ['cle', 'roue', 'ecrou', 'voiture'],
     sport: ['haltere', 'chrono', 'bouteille', 'eclair'],

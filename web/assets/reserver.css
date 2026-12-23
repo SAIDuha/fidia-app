@@ -1,0 +1,53 @@
+/* La page où le client choisit son heure (fidiapro.fr/r/<code>). Pensée pour le téléphone. */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: #F6F4EF; color: #14161A; font: 400 16px/1.45 Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+button, a { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent; }
+button { cursor: pointer; }
+button:disabled { cursor: default; }
+:focus-visible { outline: 3px solid #2DD4BF; outline-offset: 2px; }
+main { max-width: 440px; min-height: 100vh; min-height: 100dvh; margin: 0 auto; display: flex; flex-direction: column;
+  padding: 26px 20px calc(20px + env(safe-area-inset-bottom)); }
+.attente { margin: auto; color: #5E6168; }
+.nom { margin: 0 0 22px; font-weight: 700; overflow-wrap: anywhere; }
+h1 { margin: 0 0 18px; font-size: clamp(30px, 9vw, 36px); line-height: 1.08; letter-spacing: -.035em; font-weight: 800; overflow-wrap: break-word; }
+h1 em { font-style: normal; color: #E5482B; }
+.sous { margin: -6px 0 18px; color: #5E6168; }
+.presta { display: flex; justify-content: space-between; align-items: center; gap: 12px; background: #FFFFFF; border-radius: 16px; padding: 6px 6px 6px 18px; margin-bottom: 18px; }
+.presta b { font-weight: 700; }
+.presta span { color: #5E6168; }
+.presta button, .texte { border: 0; background: none; color: #0F766E; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; padding: 10px 12px; flex: none; }
+.liste { display: flex; flex-direction: column; gap: 11px; }
+.choix { display: flex; justify-content: space-between; align-items: center; gap: 14px; width: 100%; text-align: left; background: #FFFFFF; border: 1.5px solid #D9D4C9; border-radius: 20px; padding: 17px 20px; min-height: 62px; }
+.choix b { font-size: 22px; font-weight: 700; letter-spacing: -.02em; white-space: nowrap; }
+.choix small { font-size: 15px; color: #5E6168; white-space: nowrap; }
+.choix.p b { font-size: 18px; white-space: normal; }
+.choix:hover { border-color: #14161A; }
+.choix.on { background: #0F766E; border-color: #0F766E; color: #FFFFFF; }
+.choix.on small { color: #CDEBE6; }
+.pied { margin-top: auto; padding-top: 22px; position: sticky; bottom: 0; display: flex; flex-direction: column; gap: 6px; align-items: center;
+  background: linear-gradient(rgba(246, 244, 239, 0), #F6F4EF 22px); padding-bottom: 4px; }
+.gros { display: block; width: 100%; border: 1.5px solid #14161A; background: #14161A; color: #FFFFFF; border-radius: 999px; padding: 15px 18px; font-weight: 600; font-size: 17px; text-align: center; text-decoration: none; }
+.gros.clair { background: #F6F4EF; color: #14161A; }
+.gros:disabled { background: #E3DFD5; border-color: #E3DFD5; color: #5E6168; }
+.jours { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; }
+.jours button { border: 0; background: #FFFFFF; border-radius: 15px; padding: 10px 0; text-align: center; font-size: 13px; color: #5E6168; }
+.jours b { display: block; font-size: 20px; color: #14161A; line-height: 1.25; }
+.jours button:disabled { opacity: .4; }
+.jours .on { background: #14161A; color: #C9CBD0; }
+.jours .on b { color: #FFFFFF; }
+.semaines { display: flex; justify-content: space-between; align-items: center; margin: 2px 0 8px; font-size: 14px; color: #5E6168; min-height: 42px; }
+.semaines .texte { font-size: 14px; padding: 10px 4px; }
+.semaines .texte:disabled { visibility: hidden; }
+.moment { margin: 0 0 8px; font-weight: 600; font-size: 14px; color: #5E6168; }
+.heures { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px; }
+.heures button { border: 1.5px solid #D9D4C9; background: #FFFFFF; border-radius: 14px; padding: 12px 0; font-weight: 600; white-space: nowrap; }
+.heures button:hover { border-color: #14161A; }
+.heures .on { background: #0F766E; border-color: #0F766E; color: #FFFFFF; }
+.bravo { background: #0F766E; color: #FFFFFF; border-radius: 24px; padding: 24px; }
+.bravo p { margin: 0; color: #CDEBE6; overflow-wrap: anywhere; }
+.bravo b { display: block; font-size: 29px; font-weight: 800; letter-spacing: -.03em; line-height: 1.15; margin: 6px 0 12px; }
+.deux { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.deux button { border: 1.5px solid #D9D4C9; background: #FFFFFF; border-radius: 999px; padding: 13px 8px; font-weight: 600; font-size: 15px; }
+.deux .danger { color: #B93A20; border-color: #E5482B; }
+.erreur { color: #B93A20; font-weight: 600; margin: 12px 0 0; }

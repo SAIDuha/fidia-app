@@ -1946,7 +1946,28 @@ body.cl-page:has(.cl.t-coral) { background: var(--coral); }
 .cs-mini.danger { color: var(--coral); border-color: var(--coral); }
 @media (max-width: 900px) {
   .ag-tete { flex-direction: column; align-items: flex-start; }
-  .ag-grille { overflow-x: auto; grid-template-columns: 44px repeat(6, minmax(110px, 1fr)); }
+}
+.ag-rdv.court { display: flex; align-items: center; gap: 8px; padding: 0 8px; border-radius: 7px; }
+.ag-rdv.court b { font-size: 12.5px; flex: 0 1 auto; min-width: 0; }
+.ag-rdv.court span { font-size: 12px; flex: 1 1 0; min-width: 0; }
+.ag-rdv.absent { background: #F1EEE7; border-color: #F1EEE7; }
+.ag-rdv.absent b { text-decoration: line-through; color: var(--grey); }
+.ag-bande { display: none; }
+@media (max-width: 900px) {
+  .ag-actions { width: 100%; flex-wrap: wrap; }
+  .ag-actions .cs-mini { flex: 1; white-space: nowrap; }
+  .ag-nouveau { flex: 1 0 100%; min-height: 46px; order: -1; }
+  .ag-bande { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-bottom: 10px; }
+  .ag-bande button { display: flex; flex-direction: column; align-items: center; gap: 2px; border: 0; border-radius: 14px; background: #FFFFFF; color: var(--ink); padding: 8px 0 7px; cursor: pointer; font-family: var(--font-body); }
+  .ag-bande small { font-size: 12px; color: var(--grey); }
+  .ag-bande b { font: 700 17px var(--font-display); }
+  .ag-bande i { width: 6px; height: 6px; border-radius: 50%; }
+  .ag-bande i.plein { background: var(--coral); }
+  .ag-bande .ferme { opacity: .5; }
+  .ag-bande .on { background: var(--ink); color: #FFFFFF; opacity: 1; }
+  .ag-bande .on small { color: #C9CBD0; }
+  .ag-grille { grid-template-columns: 48px 1fr; min-height: calc(var(--heures) * 52px); flex: none; }
+  .ag-col:not(.vu), .ag-coin, .ag-jour { display: none; }
 }
 .ag-tete h1 em { font-style: normal; color: var(--coral); }
 
@@ -2773,3 +2794,59 @@ body.cl-page .cl-v2 .cl-carte .cl-tampons i.cadeau { font-size: 11px; }
 .cs-suppr { flex-basis: 100%; min-height: 40px; padding: 8px 12px; border: 0; border-radius: 12px; background: none; color: #C2381F; font: 600 13px Inter, var(--font-body); text-align: left; cursor: pointer; }
 .cs-suppr:hover { background: #FDE7E1; }
 .cs-suppr.sur { background: #C2381F; color: #FFFFFF; text-align: center; }
+
+/* Agenda : la date ne pousse plus la prestation ; téléphone : le message passe au-dessus de la barre du bas */
+.ag-champs { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.ag-champs .input { min-width: 0; width: 100%; }
+@media (max-width: 900px) {
+  .ag-champs .input { padding-left: 12px; padding-right: 8px; }
+  .toast { bottom: calc(92px + env(safe-area-inset-bottom)); }
+}
+
+/* Relance avec 3 heures : le SMS garde ses lignes ; rendez-vous pris par SMS en vert foncé */
+.cs-bulle { white-space: pre-line; }
+.ag-rdv.par-sms.a_venir { background: var(--teal); border-color: var(--teal); color: #FFFFFF; }
+.ag-rdv.par-sms.a_venir span { color: #CDEBE6; }
+.ag-rdv.par-sms.a_venir:hover { border-color: var(--ink); }
+
+/* La durée d'une prestation, et la page du client depuis Messages */
+.ps-duree { border: 0; border-bottom: 2px dashed var(--teal-light); background: none; font: 700 14px var(--font-body); color: var(--ink); padding: 3px 0; cursor: pointer; }
+.ms-page { display: flex; align-items: center; justify-content: center; margin-top: 14px; text-decoration: none; }
+@media (max-width: 700px) {
+  .ps-item.on { flex-wrap: wrap; row-gap: 10px; }
+  .ps-item.on input.n { flex: 1 0 100%; }
+}
+
+/* La pause du commerçant : dans ses réglages et dans l'agenda */
+.cm-places .input { min-height: 0; height: 38px; padding: 0 8px 0 12px; font-size: 15px; border-radius: 12px; }
+.cm-places .input[name^="pause"] { width: 96px; }
+.cm-mot { white-space: nowrap; }
+#cm-pause-fin { display: inline-flex; align-items: center; gap: 8px; }
+@media (max-width: 900px) {
+  #cm-pause { flex-wrap: wrap; gap: 8px; }
+  #cm-pause .cm-mot { flex: 1 0 100%; }
+}
+#cm-pause-fin[hidden] { display: none; }
+.ag-corps { overflow: hidden; }
+.ag-pause { position: absolute; left: 0; right: 0; pointer-events: none; display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--grey); background: repeating-linear-gradient(135deg, #F1EEE7 0 6px, #F8F6F1 6px 12px); }
+
+/* Import : dernière visite et prestation */
+.imp-coches { display: flex; flex-direction: column; gap: 8px; }
+.imp-cols { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.imp-col { padding-left: 14px; padding-right: 14px; }
+.imp-col-titre { font-size: 16px; white-space: nowrap; }
+.imp-main .imp-form { grid-template-columns: 1fr 1fr 1.1fr; align-items: end; }
+.imp-champ { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--grey); min-width: 0; }
+.imp-champ input, .imp-champ select { width: 100%; height: 42px; min-width: 0; border: 1.5px solid var(--border); border-radius: 12px; padding: 8px 10px; font: 500 14px var(--font-body); color: var(--ink); background: #FFFFFF; }
+@media (max-width: 900px) {
+  .imp-cols { grid-template-columns: 1fr; }
+  .imp-main .imp-form { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .imp-main .imp-form > input:nth-of-type(3), .imp-main .imp-form > button { grid-column: 1 / -1; }
+  .imp-champ input, .imp-champ select { font-size: 16px; }
+}
+
+@media (max-width: 900px) {
+  #cs-imp-outils .imp-fichier { flex: 1; flex-wrap: wrap; gap: 8px; min-width: 0; }
+  #cs-imp-outils .imp-fichier b { display: none; }
+  .imp-col li:nth-child(n+4) { display: none; }
+}
