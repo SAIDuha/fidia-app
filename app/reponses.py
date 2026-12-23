@@ -48,7 +48,7 @@ def sorte_de(texte: str) -> str:
 
 
 def recevoir(db: Session, telephone_brut: str, texte: str, moment: datetime | None = None,
-             envoyeur=None) -> Reponse | None:
+             envoyeur=None, ident: str | None = None) -> Reponse | None:
     """Range une réponse reçue. Renvoie None si on ne sait pas à quel commerce elle va (aucun SMS envoyé à ce numéro).
 
     « moment » est la date où le client a répondu : la réponse va au dernier SMS parti AVANT, jamais à un SMS
@@ -57,8 +57,12 @@ def recevoir(db: Session, telephone_brut: str, texte: str, moment: datetime | No
     texte = (texte or "").strip()[:640]
     if not telephone or not texte:
         return None
+    if ident:  # déjà rangée, mais pas effacée chez OVH (serveur redémarré entre les deux) : jamais deux fois
+        deja = db.scalars(select(Reponse).where(Reponse.ident_ovh == ident, Reponse.telephone == telephone)).first()
+        if deja:
+            return deja
     sorte = sorte_de(texte)
-    requete = select(Sms).where(Sms.telephone == telephone, Sms.statut.in_(("simule", "envoye"))) \
+    requete = select(Sms).where(Sms.telephone == telephone, Sms.statut.in_(("simule", "envoye", "encours"))) \
         .order_by(Sms.le.desc(), Sms.id.desc()).limit(1)
     dernier = db.scalars(requete).first()
     repond_a = dernier
@@ -77,7 +81,7 @@ def recevoir(db: Session, telephone_brut: str, texte: str, moment: datetime | No
                                                  Client.telephone == telephone)).first()
     moment = moment or maintenant()
     reponse = Reponse(commerce_id=dernier.commerce_id, client_id=client.id if client else None, sms_id=repond_a.id if repond_a else None,
-                      telephone=telephone, texte=texte, sorte=sorte, recue_le=moment)
+                      telephone=telephone, texte=texte, sorte=sorte, recue_le=moment, ident_ovh=ident)
     if sorte == "stop":
         reponse.traitee_le = moment  # rien à faire pour la gérante
         if client:

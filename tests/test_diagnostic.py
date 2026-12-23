@@ -6,5 +6,5 @@ def test_le_diagnostic_mesure_le_code_et_la_base(client):
     assert r.status_code == 200
     d = r.json()
     assert len(d["aller_retour_base_ms"]) == 5
-    assert d["code_seul_ms"] >= 0 and d["base"] == "sqlite"
+    assert d["code_seul_ms"] >= 0 and d["base"]
     assert "ms" in d["verdict"]

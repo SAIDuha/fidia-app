@@ -12,7 +12,8 @@ journal = logging.getLogger("fidia.courriel")
 ENVOYES: list[EmailMessage] = []  # les derniers e-mails « envoyés » sans SMTP (local et tests)
 
 
-def envoyer(destinataire: str, sujet: str, texte: str, html: str | None = None) -> None:
+def envoyer(destinataire: str, sujet: str, texte: str, html: str | None = None,
+            piece: tuple[str, bytes] | None = None) -> None:
     message = EmailMessage()
     message["From"] = config.SMTP_EXPEDITEUR
     message["To"] = destinataire
@@ -20,6 +21,8 @@ def envoyer(destinataire: str, sujet: str, texte: str, html: str | None = None) 
     message.set_content(texte)
     if html:
         message.add_alternative(html, subtype="html")
+    if piece:
+        message.add_attachment(piece[1], maintype="application", subtype="octet-stream", filename=piece[0])
     if not config.SMTP_HOTE:
         journal.warning("E-mail non envoyé (pas de SMTP_HOTE) à %s : %s\n%s", destinataire, sujet, texte)
         ENVOYES.append(message)

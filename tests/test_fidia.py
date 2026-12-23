@@ -1,11 +1,15 @@
 """Tests de l'API Fidia. Lancer avec : pytest"""
 import sqlite3
 
+import pytest
 from aide import inscrire
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
 from app.config import DATABASE_URL
+from app.db import SessionLocal
 from app.main import app
+from app.models import Commerce
 from app.routers import affiche as module_affiche
 
 # La base temporaire que l'application utilise pendant les tests (préparée par conftest.py).
@@ -13,8 +17,14 @@ from app.routers import affiche as module_affiche
 FICHIER = DATABASE_URL.removeprefix("sqlite:///")
 
 
+def formule_de(email: str) -> str:
+    with SessionLocal() as db:
+        return db.scalar(select(Commerce.formule).where(Commerce.email == email))
+
+
 # ---------- Migration automatique ----------
 
+@pytest.mark.skipif(not DATABASE_URL.startswith("sqlite"), reason="ancienne base préparée en SQLite")
 def test_les_colonnes_nouvelles_sont_ajoutees_a_une_ancienne_base():
     with sqlite3.connect(FICHIER) as cx:
         colonnes_prestations = {l[1] for l in cx.execute("PRAGMA table_info(prestations)")}
@@ -40,8 +50,7 @@ def test_inscription_retient_la_formule_du_site(client):
         "metier": "barbier", "formule": "annuel",
     })
     assert r.status_code == 201
-    with sqlite3.connect(FICHIER) as cx:
-        assert cx.execute("SELECT formule FROM commerces WHERE email='formule@test.fr'").fetchone() == ("annuel",)
+    assert formule_de("formule@test.fr") == "annuel"
 
 
 def test_formule_inconnue_ignoree(client):
@@ -49,8 +58,7 @@ def test_formule_inconnue_ignoree(client):
         "email": "bidon@test.fr", "mot_de_passe": "motdepasse", "nom": "X", "metier": "garage", "formule": "gratuit",
     })
     assert r.status_code == 201
-    with sqlite3.connect(FICHIER) as cx:
-        assert cx.execute("SELECT formule FROM commerces WHERE email='bidon@test.fr'").fetchone() == ("",)
+    assert formule_de("bidon@test.fr") == ""
 
 
 def test_email_deja_pris(client):

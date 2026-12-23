@@ -44,6 +44,8 @@ services:
         value: contact@fidiapro.fr
       - key: SMTP_MOT_DE_PASSE
         sync: false
+      - key: SAUVEGARDE_CLE
+        sync: false
       - key: EDITEUR_NOM
         value: L'équipe Fidia
 

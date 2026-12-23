@@ -137,7 +137,7 @@ def confirmer(donnees: Confirmation, response: Response, taches: BackgroundTasks
     actuel.utilise_le = maintenant()
     commerce.email_confirme = True
     db.commit()
-    ouvrir_session(response, commerce.id)
+    ouvrir_session(response, commerce)
     from .. import mails
     taches.add_task(mails.bienvenue, commerce)
     return en_sortie(commerce)
@@ -187,7 +187,7 @@ def connexion(
             envoyer_code(commerce.email, commerce.nom, code)  # tout de suite : une erreur HTTP annule les tâches de fond
         raise HTTPException(status.HTTP_403_FORBIDDEN,
                             detail=f"Confirmez d'abord votre e-mail : un code vous a été envoyé à {commerce.email}.")
-    ouvrir_session(response, commerce.id)
+    ouvrir_session(response, commerce)
     return en_sortie(commerce)
 
 
@@ -263,7 +263,7 @@ def nouveau_mot_de_passe(donnees: NouveauMotDePasse, response: Response, taches:
         autre.utilise_le = maintenant()
     db.commit()
     effacer("email:" + commerce.email)
-    ouvrir_session(response, commerce.id)
+    ouvrir_session(response, commerce)
     from .. import mails
     taches.add_task(mails.mot_de_passe_change, commerce, maintenant())
     return en_sortie(commerce)

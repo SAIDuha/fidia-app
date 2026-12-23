@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 
 from . import config
 from .models import Client
-from .sms import Envoyeur
+from .sms import INCERTAIN, NUMERO_REFUSE, Envoyeur
 
 journal = logging.getLogger("fidia.ovh")
 
@@ -39,7 +39,8 @@ def client_ovh():
     except ImportError as exc:  # pragma: no cover - dépend de l'installation
         raise OvhPasPret("Le module « ovh » n'est pas installé : pip install -r requirements.txt") from exc
     return ovh.Client(endpoint=config.OVH_ENDPOINT, application_key=config.OVH_APPLICATION_KEY,
-                      application_secret=config.OVH_APPLICATION_SECRET, consumer_key=config.OVH_CONSUMER_KEY)
+                      application_secret=config.OVH_APPLICATION_SECRET, consumer_key=config.OVH_CONSUMER_KEY,
+                      timeout=(10, 25))  # OVH muet : on n'attend pas 3 minutes (réglage d'origine)
 
 
 def compte_sms(client) -> str:
@@ -71,6 +72,21 @@ def corps_envoi(telephone: str, texte: str, expediteur: str) -> dict:
     return corps
 
 
+def peut_etre_parti(exc: Exception) -> bool:
+    """La demande est arrivée chez OVH, mais sa réponse s'est perdue ou est illisible : le SMS est peut-être parti."""
+    import requests
+    from ovh.exceptions import HTTPError, InvalidResponse
+    if isinstance(exc, InvalidResponse):
+        return True
+    if not isinstance(exc, HTTPError):
+        return False
+    cause = next((a for a in exc.args if isinstance(a, Exception)), None)
+    if isinstance(cause, requests.exceptions.ConnectTimeout):
+        return False
+    # « NewConnectionError » : la connexion n'a jamais été ouverte, donc rien n'est parti.
+    return "NewConnectionError" not in str(cause) and "NameResolutionError" not in str(cause)
+
+
 class EnvoyeurOvh(Envoyeur):
     mode = "ovh"
 
@@ -83,9 +99,11 @@ class EnvoyeurOvh(Envoyeur):
             r = self.client.post(f"/sms/{self.compte}/jobs", **corps_envoi(telephone, texte, expediteur))
         except Exception as exc:  # erreur OVH : noté dans le journal, le SMS est marqué « Pas parti »
             journal.warning("Envoi OVH refusé : %s", exc)
-            return False, str(exc)[:300]
+            if peut_etre_parti(exc):
+                return False, f"{INCERTAIN} d'OVH : {exc}"[:300]
+            return False, (str(exc) or type(exc).__name__)[:300]
         if r.get("invalidReceivers"):
-            return False, "Numéro refusé par OVH"
+            return False, f"{NUMERO_REFUSE} par OVH"
         return True, ""
 
 
@@ -98,6 +116,13 @@ def moment_recu(recu: dict) -> datetime | None:
     if moment.tzinfo is None:
         moment = moment.replace(tzinfo=ZoneInfo("Europe/Paris"))
     return moment.astimezone(timezone.utc)
+
+
+def effacer(client, compte: str, ident) -> None:
+    try:
+        client.delete(f"/sms/{compte}/incoming/{ident}")
+    except Exception as exc:  # on réessaiera au prochain passage
+        journal.warning("Réponse OVH %s pas effacée : %s", ident, exc)
 
 
 def relever_reponses(db: Session, client=None, vues: dict | None = None) -> int:
@@ -115,16 +140,22 @@ def relever_reponses(db: Session, client=None, vues: dict | None = None) -> int:
     for ident in client.get(f"/sms/{compte}/incoming"):
         if ident in vues:
             if vues[ident] == "rangee":
-                client.delete(f"/sms/{compte}/incoming/{ident}")
+                effacer(client, compte, ident)
             continue
-        recu = client.get(f"/sms/{compte}/incoming/{ident}")
-        if recevoir(db, str(recu.get("sender", "")), str(recu.get("message", "")),
-                    moment_recu(recu), envoyeur=EnvoyeurOvh(client)) is None:
+        try:
+            recu = client.get(f"/sms/{compte}/incoming/{ident}")
+            rangee = recevoir(db, str(recu.get("sender", "")), str(recu.get("message", "")),
+                              moment_recu(recu), envoyeur=EnvoyeurOvh(client), ident=str(ident))
+        except Exception:  # une réponse illisible ne bloque pas les suivantes : on la relira au prochain passage
+            db.rollback()
+            journal.exception("Réponse OVH %s illisible", ident)
+            continue
+        if rangee is None:
             vues[ident] = "inconnue"
             continue  # personne à qui la rattacher (ex. réponse à un SMS de test) : on la laisse chez OVH
         n += 1
         vues[ident] = "rangee"
-        client.delete(f"/sms/{compte}/incoming/{ident}")
+        effacer(client, compte, ident)
     return n
 
 

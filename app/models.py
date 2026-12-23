@@ -288,6 +288,7 @@ class Reponse(Base):
     suite: Mapped[str] = mapped_column(String(640), default="")   # le SMS que Fidia a renvoyé
     traitee_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, default=None)
     mail_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, default=None)  # signalée par e-mail
+    ident_ovh: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)  # son numéro chez OVH
     recue_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant, index=True)
 
 
@@ -359,6 +360,16 @@ class Proposition(Base):
 
     def heures(self) -> list[datetime]:
         return [datetime.fromisoformat(x) for x in self.creneaux.split(",") if x]
+
+
+class Repere(Base):
+    """Ce que le serveur a fait en dernier (« sauvegarde », « alerte:credits »…), pour s'en souvenir après un redémarrage."""
+
+    __tablename__ = "reperes"
+
+    nom: Mapped[str] = mapped_column(String(60), primary_key=True)
+    le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)
+    valeur: Mapped[str] = mapped_column(String(300), default="")
 
 
 class CodeEmail(Base):

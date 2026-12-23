@@ -76,6 +76,7 @@ def lignes(commerce: Commerce, db: Session, client_id: int | None = None) -> lis
         .where(Client.commerce_id == commerce.id)
         .outerjoin(resume, resume.c.client_id == Client.id)
         .outerjoin(Visite, and_(Visite.client_id == Client.id, Visite.le == resume.c.derniere))
+        .order_by(Client.id, Visite.id.desc())  # sans ordre, Postgres peut les mélanger d'un chargement à l'autre
     )
     if client_id is not None:
         requete = requete.where(Client.id == client_id)

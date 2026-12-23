@@ -70,6 +70,9 @@ SMTP_UTILISATEUR = os.getenv("SMTP_UTILISATEUR") or ""
 SMTP_MOT_DE_PASSE = os.getenv("SMTP_MOT_DE_PASSE") or ""
 SMTP_EXPEDITEUR = os.getenv("SMTP_EXPEDITEUR") or SMTP_UTILISATEUR or "Fidia <contact@fidiapro.fr>"
 
+# La sauvegarde de chaque nuit, envoyée à CONTACT_EMAIL dans un fichier chiffré avec cette phrase (16 caractères au moins).
+SAUVEGARDE_CLE = (os.getenv("SAUVEGARDE_CLE") or "").strip()
+
 # Pages légales : qui publie Fidia. Avant le vrai lancement, la loi demande un nom, une adresse et un téléphone.
 EDITEUR_NOM = os.getenv("EDITEUR_NOM") or "L'équipe Fidia"
 EDITEUR_ADRESSE = os.getenv("EDITEUR_ADRESSE") or ""

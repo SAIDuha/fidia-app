@@ -61,7 +61,7 @@ def vue_sms(
     }
 
 
-ETATS = {"simule": "Simulé", "envoye": "Envoyé", "echec": "Pas parti", "quota": "Bloqué : plus de SMS"}
+ETATS = {"simule": "Simulé", "envoye": "Envoyé", "echec": "Pas parti", "encours": "En cours", "quota": "Bloqué : plus de SMS"}
 SEMAINES_EN_AVANCE = 52
 
 

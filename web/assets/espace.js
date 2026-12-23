@@ -639,7 +639,7 @@
       heure.appendChild(el('b', '', jour));
       var duree = texteDuree(Math.max(1, Math.round((dateDe(c.prochain_sms) - dateDe(c.derniere_visite)) / 86400000)));
       fil.append(heure, el('div', 'cs-bulle', commerce.agenda_actif ? 'Bonjour ' + c.prenom + ', on vous garde une place ?' + (commerce.relance_lien ? ' Choisissez votre heure : (le lien)' : '\nA, B, C = 3 heures libres de votre agenda\nD = autre') : 'Bonjour ' + c.prenom + ', cela fait ' + duree + ' depuis votre ' +
-        (c.derniere_prestation || 'visite').toLowerCase() + '. Un créneau cette semaine ? Répondez OUI.'));
+        (commerce.metier === 'maquillage' ? 'dernière visite' : (c.derniere_prestation || 'visite').toLowerCase()) + '. Un créneau cette semaine ? Répondez OUI.'));
     } else {
       tel.classList.add('aucun');
       fil.append(el('div', 'cs-tel-heure', 'Pas de SMS prévu'),
@@ -3261,7 +3261,9 @@
   // À droite : le téléphone de la cliente avec la conversation que Fidia aura avec elle.
 
   var SANS_CATEGORIE = 'Mes prestations';
-  var RYTHMES = [7, 14, 21, 28, 30, 42, 60, 90, 180, 365];
+  // Pas plus de 2 ans et demi : à 3 ans sans visite, Fidia efface le client (c'est promis sur la page Confidentialité).
+  var MAX_RELANCE = 913;
+  function relanceFr(j) { return j ? 'relance ' + texteDuree(j) : 'sans relance'; }
   var liste = document.getElementById('ps-liste');
   var fil = document.getElementById('ps-fil');
   var menu = document.getElementById('ps-menu');
@@ -3288,9 +3290,7 @@
   function resume(cat) {
     var L = prestationsDe(cat);
     if (!L.length) return 'vide';
-    var rythmes = L.map(function (p) { return p.rythme_jours; }).filter(function (r, i, t) { return t.indexOf(r) === i; });
-    if (rythmes.length === 1) return rythmes[0] ? texteDuree(rythmes[0]) : 'pas de SMS';
-    return L.length + ' prestations';
+    return L.length + (L.length > 1 ? ' prestations' : ' prestation');
   }
 
   function etatPrestations(texte, ko) {
@@ -3387,7 +3387,7 @@
     var l = el(choisi ? 'div' : 'button', 'ps-item' + (choisi ? ' on' : ''));
     if (!choisi) {
       l.type = 'button';
-      l.append(el('span', 'n', p.nom), el('span', 'd', (commerce.agenda_actif ? dureeFr(p.duree) + ' · ' : '') + versEuros(p.prix_centimes) + ' €'));
+      l.append(el('span', 'n', p.nom), el('span', 'd', (commerce.agenda_actif ? dureeFr(p.duree) + ' · ' : '') + versEuros(p.prix_centimes) + ' € · ' + relanceFr(p.rythme_jours)));
       l.addEventListener('click', function () { choisir(p.id); });
       return l;
     }
@@ -3414,6 +3414,44 @@
       l.append(selDuree);
     }
     l.append(prix, suppr);
+
+    // Quand Fidia le relance : réglé ici, prestation par prestation.
+    var ligneR = el('div', 'ps-relance', 'Relancer');
+    // Un nombre libre et son unité : 13 jours, 94 jours, 6 semaines, 2 ans… ou jamais.
+    var EN_JOURS = { jours: 1, semaines: 7, mois: 30, ans: 365 };
+    var r0 = p.rythme_jours;
+    var uniteR = !r0 ? 'jamais' : r0 % 365 === 0 ? 'ans' : r0 % 30 === 0 ? 'mois' : r0 % 7 === 0 ? 'semaines' : 'jours';
+    var nbR = el('input', 'ps-nb');
+    nbR.type = 'text'; nbR.inputMode = 'numeric'; nbR.maxLength = 3;
+    nbR.value = r0 ? String(r0 / EN_JOURS[uniteR]) : '';
+    nbR.setAttribute('aria-label', 'Nombre');
+    var selR = choix('unite', [['jours', 'jours'], ['semaines', 'semaines'], ['mois', 'mois'], ['ans', 'ans'], ['jamais', 'jamais']], uniteR);
+    selR.className = 'ps-duree';
+    selR.setAttribute('aria-label', 'Unité');
+    var finR = el('span', '', 'après sa visite');
+    function majRelance() {
+      var jamais = selR.value === 'jamais';
+      nbR.hidden = finR.hidden = jamais;
+      if (jamais) p.rythme_jours = 0;
+      else {
+        var n = Number(nbR.value);
+        if (!/^\d+$/.test(nbR.value.trim()) || n < 1) return etatPrestations('Mettez un nombre, ex. 13.', true);
+        if (n * EN_JOURS[selR.value] > MAX_RELANCE) return etatPrestations('2 ans et demi au plus : à 3 ans sans visite, le client est effacé.', true);
+        p.rythme_jours = n * EN_JOURS[selR.value];
+      }
+      sauverPrestation(p);
+      dessinerTelephone();
+    }
+    nbR.addEventListener('input', majRelance);
+    nbR.addEventListener('keydown', function (e) { if (e.key === 'Enter') nbR.blur(); });
+    selR.addEventListener('change', function () {
+      if (selR.value !== 'jamais' && !nbR.value) nbR.value = '1';
+      majRelance();
+      if (!nbR.hidden) nbR.focus();
+    });
+    nbR.hidden = finR.hidden = !r0;
+    ligneR.append(nbR, selR, finR);
+    l.append(ligneR);
 
     nom.addEventListener('input', function () {
       var v = nom.value.trim();
@@ -3571,7 +3609,8 @@
       fil.append(b1, el('div', 'ps-moi', 'B'), el('div', 'ps-bulle', 'C\u2019est noté Sarah : samedi à 16h chez ' + commerce.nom + '. A samedi !'));
       return;
     }
-    b1.append('Bonjour Sarah, cela fait ', mot, ' depuis votre ', el('b', '', p.nom.toLowerCase()),
+    var discret = commerce.metier === 'maquillage';  // la prestation n'est jamais écrite dans le SMS
+    b1.append('Bonjour Sarah, cela fait ', mot, ' depuis votre ', el('b', '', discret ? 'dernière visite' : p.nom.toLowerCase()),
       '. Un créneau cette semaine ? Répondez OUI.', el('br'), el('span', 'ps-stop', 'STOP = plus de SMS'));
     fil.appendChild(b1);
     fil.appendChild(el('div', 'ps-moi', 'OUI'));
@@ -3580,49 +3619,11 @@
 
   // ----- Le menu « quand le SMS part », à côté du téléphone
   function fermerMenu() { menu.hidden = true; }
-  function ouvrirMenu(p, ancre) {
-    menu.textContent = '';
-    menu.appendChild(el('p', 'k', 'Le SMS part au bout de'));
-    RYTHMES.concat([0]).forEach(function (j) {
-      var b = el('button', '', j ? texteDuree(j) : 'Pas de SMS');
-      b.type = 'button';
-      b.setAttribute('aria-pressed', p.rythme_jours === j ? 'true' : 'false');
-      b.addEventListener('click', function () {
-        p.rythme_jours = j;
-        sauverPrestation(p, true);
-        fermerMenu();
-        dessinerListe();
-        dessinerTelephone();
-      });
-      menu.appendChild(b);
-    });
-    var soeurs = prestationsDe(nomCategorie(p)).filter(function (x) { return x.id !== p.id; });
-    if (soeurs.length && p.rythme_jours) {
-      menu.appendChild(el('hr'));
-      var tous = el('button', 'tous', 'Appliquer ' + texteDuree(p.rythme_jours) + ' à toute la catégorie');
-      tous.type = 'button';
-      tous.addEventListener('click', function () {
-        soeurs.forEach(function (x) { x.rythme_jours = p.rythme_jours; sauverPrestation(x, true); });
-        fermerMenu();
-        dessinerListe();
-        Fidia.toast('Toute la catégorie : ' + texteDuree(p.rythme_jours));
-      });
-      menu.appendChild(tous);
-    }
-    menu.hidden = false;
-    var zone = menu.parentElement.getBoundingClientRect();
-    var tel = document.querySelector('.ps-tel').getBoundingClientRect();
-    var a = ancre.getBoundingClientRect();
-    if (window.innerWidth > 1100) {
-      menu.style.left = (tel.right - zone.left + 24) + 'px';
-      var haut = a.top - zone.top - 40;
-      menu.style.top = Math.max(0, Math.min(haut, zone.height - menu.offsetHeight)) + 'px';
-    } else {
-      menu.style.left = '';
-      menu.style.top = '';
-    }
-    var actif = menu.querySelector('[aria-pressed="true"]') || menu.querySelector('button');
-    actif.focus({ preventScroll: true });
+  function ouvrirMenu(p) {  // le mot souligné dans le SMS mène au réglage, sur la prestation
+    categorieOuverte = nomCategorie(p);
+    choisir(p.id);
+    var c = liste.querySelector('.ps-relance .ps-nb:not([hidden])') || liste.querySelector('.ps-relance select');
+    if (c) { c.focus(); if (c.select) c.select(); }
   }
   document.addEventListener('click', function (e) {
     if (menu.hidden) return;

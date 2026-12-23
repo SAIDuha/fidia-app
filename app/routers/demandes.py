@@ -2,10 +2,11 @@
 import logging
 import re
 
-from fastapi import APIRouter, BackgroundTasks, Depends, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
 from .. import mails
+from ..anti_essais import depasse
 from ..config import CONTACT_EMAIL
 from ..db import get_db
 from ..models import DemandeMetier
@@ -17,7 +18,12 @@ EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 @router.post("/demandes-metier", status_code=status.HTTP_201_CREATED)
-def nouvelle_demande(donnees: DemandeMetierEntree, taches: BackgroundTasks, db: Session = Depends(get_db)) -> dict:
+def nouvelle_demande(donnees: DemandeMetierEntree, request: Request, taches: BackgroundTasks, db: Session = Depends(get_db)) -> dict:
+    # Ce formulaire est ouvert à tous et envoie un e-mail : on ne le laisse pas servir à inonder des boîtes mail.
+    ip = request.client.host if request.client else "?"
+    if depasse("demande-ip:" + ip, 5, 3600) or depasse("demande-a:" + donnees.contact.strip().lower(), 2, 3600) \
+            or depasse("demande-tous", 60, 3600):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, detail="Trop de demandes. Réessayez dans une heure.")
     demande = DemandeMetier(description=donnees.description, contact=donnees.contact, moment=donnees.moment)
     db.add(demande)
     db.commit()

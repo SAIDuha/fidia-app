@@ -211,8 +211,7 @@ def test_une_reponse_n_est_jamais_rangee_deux_fois():
     faux = EffacementEnPanne(recus={61: {"sender": "+33611110024", "message": "Oui", "creationDatetime": recue}})
     vues = {}
     with SessionLocal() as db:
-        with pytest.raises(RuntimeError):
-            ovh.relever_reponses(db, faux, vues)
+        assert ovh.relever_reponses(db, faux, vues) == 1  # rangée, même si l'effacement a échoué
         faux.panne = False
         assert ovh.relever_reponses(db, faux, vues) == 0
     assert faux.effaces == ["/sms/sms-test-1/incoming/61"]

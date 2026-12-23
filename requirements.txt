@@ -1,10 +1,16 @@
-fastapi>=0.115
-uvicorn[standard]>=0.30
-SQLAlchemy>=2.0.30
-psycopg[binary]>=3.2
-PyJWT>=2.8
-segno>=1.6
-tzdata>=2024.1  # fuseau Europe/Paris sous Windows
-openpyxl>=3.1
-ovh>=1.1
-dnspython>=2.6
+# Versions exactes : une mise en ligne installe toujours ce qui a été testé, jamais une nouvelle version surprise.
+# Pour les mettre à jour : changer ici, lancer tous les tests (SQLite et Postgres), puis mettre en ligne.
+fastapi==0.168.4
+starlette==1.7.0
+pydantic==2.13.5
+uvicorn[standard]==0.54.0
+SQLAlchemy==2.1.10
+psycopg[binary]==3.3.10
+PyJWT==2.15.0
+segno==1.6.6
+tzdata==2026.6  # fuseau Europe/Paris sous Windows
+openpyxl==3.1.5
+ovh==1.2.0
+requests==2.34.2
+dnspython==2.9.2
+cryptography==50.0.1  # sauvegardes chiffrées

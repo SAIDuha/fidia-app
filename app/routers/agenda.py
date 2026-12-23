@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from .. import sms as moteur
 from ..carte import a_une_recompense, nombre_tampons, nouveau_code_recompense, tampons_sur_carte
-from ..db import get_db
+from ..db import get_db, une_a_la_fois
 from ..metiers import duree_de
 from ..models import Client, Commerce, RendezVous, Visite, maintenant
 from ..security import commerce_connecte
@@ -170,6 +170,7 @@ def semaine(debut: date | None = None, commerce: Commerce = Depends(commerce_con
 @router.post("", status_code=status.HTTP_201_CREATED)
 def ajouter(donnees: RdvEntree, commerce: Commerce = Depends(commerce_connecte), db: Session = Depends(get_db)) -> dict:
     debut = debut_de(donnees.jour, donnees.heure)
+    une_a_la_fois(db, commerce.id)
     verifier_creneau(commerce, db, debut, donnees.duree)
     client = client_pour(commerce, db, donnees)
     p = prestation_de(commerce, donnees.prestation_id)
@@ -202,6 +203,7 @@ def deplacer(rdv_id: int, donnees: Deplacement, commerce: Commerce = Depends(com
     if r.venu_le:
         raise HTTPException(409, detail="Ce client est déjà venu : ce rendez-vous ne se déplace plus.")
     debut = debut_de(donnees.jour, donnees.heure)
+    une_a_la_fois(db, commerce.id)
     verifier_creneau(commerce, db, debut, donnees.duree, sauf=r.id)
     p = prestation_de(commerce, donnees.prestation_id)
     r.debut, r.duree, r.absent_le = debut, donnees.duree, None
@@ -213,6 +215,7 @@ def deplacer(rdv_id: int, donnees: Deplacement, commerce: Commerce = Depends(com
 @router.post("/{rdv_id}/venu")
 def venu(rdv_id: int, commerce: Commerce = Depends(commerce_connecte), db: Session = Depends(get_db)) -> dict:
     """Le client est venu : sa visite (et son tampon) est ajoutée à la date du rendez-vous."""
+    une_a_la_fois(db, commerce.id)  # deux clics de suite : un seul tampon
     r = rdv_a_moi(rdv_id, commerce, db)
     if r.venu_le:
         return sortie(r)

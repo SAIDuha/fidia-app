@@ -17,10 +17,11 @@ En mode « simulation » (par défaut), rien ne part vraiment : chaque SMS est s
 from __future__ import annotations
 
 import heapq
+import logging
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -30,7 +31,9 @@ from .feries import ferie, jour_sans_sms  # noqa: F401  (ferie : utilisé par le
 from .feries import feries as feries_de  # noqa: F401  (calendrier des fermetures)
 from .models import Client, Commerce, Sms, maintenant
 
+journal = logging.getLogger("fidia.sms")
 PARIS = ZoneInfo("Europe/Paris")
+METIERS_DISCRETS = {"maquillage"}
 HEURE_FIN = 20  # plus aucun SMS à partir de 20 h
 # SMS parti du numéro court : OVH n'ajoute PAS la mention STOP (vérifié sur de vrais SMS le 22/12/2026).
 # On l'écrit donc nous-mêmes : le client répond STOP à ce numéro et Fidia coupe ses SMS.
@@ -79,6 +82,11 @@ def texte_duree(jours: int) -> str:
     else:
         n, un, plusieurs = jours, "jour", "jours"
     return f"{n} {un if n == 1 else plusieurs}"
+
+
+def prestation_ecrite(commerce: Commerce, prestation: str) -> str:
+    """Ce qu'on ose écrire dans un SMS. En dermopigmentation, jamais la prestation : quelqu'un d'autre peut le lire."""
+    return "" if commerce.metier in METIERS_DISCRETS else prestation
 
 
 def texte_relance(commerce_nom: str, prenom: str, prestation: str, jours: int) -> str:
@@ -232,7 +240,7 @@ def a_relancer(commerce: Commerce, db: Session, jour: date, moment: datetime | N
         resultat.append({
             "client_id": l["id"], "prenom": l["prenom"], "telephone": l["_tel"], "cle": cle,
             "prestation": l["derniere_prestation"], "prevu_le": l["prochain_sms"],
-            "texte": texte_relance(commerce.nom, l["prenom"], l["derniere_prestation"], max(1, jours)),
+            "texte": texte_relance(commerce.nom, l["prenom"], prestation_ecrite(commerce, l["derniere_prestation"]), max(1, jours)),
         })
         if grille:
             heures, duree = grille.proposer(l["id"], l["derniere_prestation"], moment)
@@ -256,6 +264,12 @@ def accueils_a_envoyer(commerce: Commerce, db: Session) -> list[dict]:
 
 
 # ---------- Envoyer ----------
+
+NUMERO_REFUSE = "Numéro refusé"      # ce numéro ne marche pas : inutile d'insister
+INCERTAIN = "Réponse non reçue"      # peut-être parti, peut-être pas : on ne renvoie pas
+ECHECS_MAX = 3                       # un numéro refusé 3 fois en 30 jours : on arrête
+ATTENTE_APRES_ECHEC = timedelta(hours=1)
+
 
 class Envoyeur:
     """Ce qui envoie vraiment. En simulation, rien ne part."""
@@ -287,7 +301,12 @@ def tournee_commerce(commerce: Commerce, db: Session, moment: datetime | None = 
               [("relance", x.get("expediteur", "court"), x) for x in a_relancer(commerce, db, heure_paris(moment).date(), moment)]
     if a_faire and envoyeur is None:
         envoyeur = envoyeur_du_moment()  # on ne contacte le fournisseur que s'il y a quelque chose à envoyer
+    recents = echecs_recents(commerce, db, moment)
+    rates_de_suite = 0
     for sorte, expediteur, x in a_faire:
+        essais, dernier = recents.get((x["client_id"], sorte), (0, None))
+        if essais >= ECHECS_MAX or (dernier and moment - dernier < ATTENTE_APRES_ECHEC):
+            continue  # déjà raté : on n'insiste pas à chaque passage
         n = morceaux(avec_place_stop(x["texte"]))
         if utilises + n > SMS_QUOTA_MOIS:
             # Pas de clé : il repartira à la prochaine tournée s'il y a de nouveau des SMS.
@@ -300,39 +319,96 @@ def tournee_commerce(commerce: Commerce, db: Session, moment: datetime | None = 
                            prestation=x["prestation"], le=moment))
             bilan["quota"] += 1
             continue
-        ok, erreur = envoyeur.envoyer(x["telephone"], x["texte"], expediteur, commerce.nom)
-        statut = ("simule" if envoyeur.mode == "simulation" else "envoye") if ok else "echec"
+        # Il a pu dire STOP, ou être supprimé, pendant qu'on écrivait aux autres.
+        if db.scalar(select(Client.stop).where(Client.id == x["client_id"])) is not False:
+            continue
+        # D'abord réservé dans la base (la clé est unique), ensuite seulement envoyé : si deux serveurs tournent en
+        # même temps (mise en ligne) ou si celui-ci s'arrête au milieu, le client ne reçoit jamais deux fois le SMS.
         sms = Sms(commerce_id=commerce.id, client_id=x["client_id"], sorte=sorte, texte=x["texte"],
-                  expediteur=expediteur, telephone=x["telephone"], morceaux=n, statut=statut,
-                  erreur=erreur[:300], cle=x["cle"] if ok else None, prestation=x["prestation"], le=moment)
+                  expediteur=expediteur, telephone=x["telephone"], morceaux=n, statut="encours",
+                  cle=x["cle"], prestation=x["prestation"], le=moment)
+        # Un essai raté d'avant (panne, plus de crédits) laisse sa place : l'écran ne se remplit pas de doublons.
+        db.execute(delete(Sms).where(Sms.commerce_id == commerce.id, Sms.client_id == x["client_id"], Sms.sorte == sorte,
+                                     Sms.statut == "echec", Sms.cle.is_(None), Sms.erreur.not_like(NUMERO_REFUSE + "%")))
         db.add(sms)
-        if ok and sorte == "accueil":
-            db.get(Client, x["client_id"]).accueil_envoye_le = moment
         try:
-            if ok and x.get("heures"):
-                from .creneaux import noter_proposition
-                db.flush()  # pour connaître le numéro du SMS
-                noter_proposition(db, commerce.id, x["client_id"], sms.id, x["heures"], x["duree"], x["prestation"], moment=moment, code=x["code"])
-            db.commit()  # noté tout de suite : un SMS parti n'est jamais renvoyé, même si le serveur s'arrête
-        except IntegrityError:  # une autre tournée l'a noté entre-temps
+            db.commit()
+        except IntegrityError:  # une autre tournée s'en occupe
             db.rollback()
             continue
+        resultat = envoyeur.envoyer(x["telephone"], x["texte"], expediteur, commerce.nom)
+        ok, erreur = resultat[0], resultat[1]
+        incertain = not ok and erreur.startswith(INCERTAIN)
+        sms.statut = ("simule" if envoyeur.mode == "simulation" else "envoye") if ok else "echec"
+        sms.erreur = erreur[:300]
+        if not ok and not incertain:
+            sms.cle = None  # pas parti, c'est sûr : on pourra réessayer
+        if ok or incertain:
+            if sorte == "accueil":
+                db.get(Client, x["client_id"]).accueil_envoye_le = moment
+            if x.get("heures"):
+                from .creneaux import noter_proposition
+                noter_proposition(db, commerce.id, x["client_id"], sms.id, x["heures"], x["duree"], x["prestation"], moment=moment, code=x["code"])
+        db.commit()
         if ok:
             utilises += n
+            rates_de_suite = 0
             bilan["envoyes"] += 1
         else:
             bilan["echecs"] += 1
+            bilan["erreur"] = erreur[:300]
+            if not erreur.startswith(NUMERO_REFUSE):
+                rates_de_suite += 1
+            if rates_de_suite >= 3:
+                break  # OVH est en panne ou il n'y a plus de crédits : les suivants rateraient aussi
     db.commit()
     return bilan
+
+
+def echecs_recents(commerce: Commerce, db: Session, moment: datetime) -> dict:
+    """Par client : combien de fois son SMS a été refusé ces 30 derniers jours, et quand pour la dernière fois.
+    Une panne d'OVH ou des crédits vides ne comptent pas comme un essai (ce n'est pas la faute du numéro)."""
+    debut = en_utc(moment - timedelta(days=30))
+    if db.bind.dialect.name == "sqlite":
+        debut = debut.replace(tzinfo=None)
+    vus: dict = {}
+    for client_id, sorte, le, erreur in db.execute(select(Sms.client_id, Sms.sorte, Sms.le, Sms.erreur).where(
+            Sms.commerce_id == commerce.id, Sms.statut == "echec", Sms.le >= debut).order_by(Sms.le)):
+        essais, _ = vus.get((client_id, sorte), (0, None))
+        vus[(client_id, sorte)] = (essais + (1 if erreur.startswith(NUMERO_REFUSE) else 0), en_utc(le))
+    return vus
+
+
+def terminer_interrompus(db: Session, moment: datetime | None = None) -> int:
+    """Le serveur s'est arrêté pendant un envoi : on ne sait pas si le SMS est parti. On le dit, sans le renvoyer."""
+    limite = en_utc(moment or maintenant()) - timedelta(minutes=15)
+    if db.bind.dialect.name == "sqlite":
+        limite = limite.replace(tzinfo=None)
+    n = db.execute(update(Sms).where(Sms.statut == "encours", Sms.le < limite).values(
+        statut="echec", erreur=INCERTAIN + " : le serveur s'est arrêté pendant l'envoi")).rowcount
+    db.commit()
+    return n or 0
 
 
 def tournee(db: Session, moment: datetime | None = None, envoyeur: Envoyeur | None = None) -> dict:
     """La tournée de tous les commerces. Appelée toute seule par le serveur toutes les quelques minutes."""
     moment = moment or maintenant()
-    total = {"commerces": 0, "envoyes": 0, "quota": 0, "echecs": 0}
-    for commerce in db.scalars(select(Commerce)).all():
-        bilan = tournee_commerce(commerce, db, moment, envoyeur)
+    total = {"commerces": 0, "envoyes": 0, "quota": 0, "echecs": 0, "plantes": 0, "erreur": ""}
+    terminer_interrompus(db, moment)
+    for commerce_id in db.scalars(select(Commerce.id).order_by(Commerce.id)).all():
+        try:
+            commerce = db.get(Commerce, commerce_id)
+            if commerce is None:
+                continue
+            bilan = tournee_commerce(commerce, db, moment, envoyeur)
+        except Exception as exc:  # un commerce qui plante n'empêche jamais les autres de recevoir leurs clients
+            db.rollback()
+            journal.exception("La tournée a échoué pour le commerce %s", commerce_id)
+            total["plantes"] += 1
+            total["erreur"] = f"commerce {commerce_id} : {type(exc).__name__}"
+            continue
         total["commerces"] += 1
+        total["erreur"] = bilan.get("erreur") or total["erreur"]
         for k in ("envoyes", "quota", "echecs"):
             total[k] += bilan[k]
     return total
@@ -426,6 +502,6 @@ def prevus_par_jour(commerce: Commerce, db: Session, moment: datetime | None = N
         jours.setdefault(departs.get(l["id"]) or jour_d_envoi(prevu, commerce, moment), []).append({
             "sorte": "relance", "client_id": l["id"], "prenom": l["prenom"], "telephone": l["_tel"],
             "prestation": l["derniere_prestation"],
-            "texte": texte_relance(commerce.nom, l["prenom"], l["derniere_prestation"], max(1, jours_rythme)),
+            "texte": texte_relance(commerce.nom, l["prenom"], prestation_ecrite(commerce, l["derniere_prestation"]), max(1, jours_rythme)),
         })
     return jours

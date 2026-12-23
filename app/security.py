@@ -44,9 +44,14 @@ def verifier_mot_de_passe(mot_de_passe: str, stocke: str) -> bool:
     return hmac.compare_digest(calcule, attendu)
 
 
-def ouvrir_session(response: Response, commerce_id: int) -> None:
+def marque_mot_de_passe(commerce: Commerce) -> str:
+    """Change avec le mot de passe : le changer déconnecte donc tous les autres appareils."""
+    return hmac.new(SECRET_KEY.encode(), commerce.mot_de_passe_hash.encode(), hashlib.sha256).hexdigest()[:16]
+
+
+def ouvrir_session(response: Response, commerce: Commerce) -> None:
     expire = datetime.now(timezone.utc) + timedelta(days=SESSION_JOURS)
-    jeton = jwt.encode({"sub": str(commerce_id), "exp": expire}, SECRET_KEY, algorithm="HS256")
+    jeton = jwt.encode({"sub": str(commerce.id), "exp": expire, "m": marque_mot_de_passe(commerce)}, SECRET_KEY, algorithm="HS256")
     response.set_cookie(
         NOM_COOKIE,
         jeton,
@@ -76,6 +81,6 @@ def commerce_connecte(
     except (jwt.PyJWTError, KeyError, ValueError):
         raise non_connecte
     commerce = db.get(Commerce, commerce_id)
-    if commerce is None:
+    if commerce is None or not hmac.compare_digest(str(donnees.get("m", "")), marque_mot_de_passe(commerce)):
         raise non_connecte
     return commerce

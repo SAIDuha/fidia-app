@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from .. import creneaux, sms as moteur
 from ..anti_essais import depasse
 from ..config import BASE_DIR
-from ..db import get_db
+from ..db import get_db, une_a_la_fois
 from ..metiers import duree_de
 from ..models import Client, Commerce, Proposition, RendezVous, Reponse, maintenant
 from .agenda import verifier_creneau
@@ -142,7 +142,7 @@ def reserver(code: str, donnees: Choix, db: Session = Depends(get_db)) -> dict:
     freiner(code)
     lien = Lien(code, db)
     # Une réservation à la fois par commerce : deux clients ne peuvent pas prendre la même heure à la même seconde.
-    db.execute(select(Commerce.id).where(Commerce.id == lien.commerce.id).with_for_update())
+    une_a_la_fois(db, lien.commerce.id)
     db.expire_all()
     lien = Lien(code, db)  # relu une fois seul : un double clic ne prend pas deux rendez-vous
     if lien.rdv and not lien.modifiable:
@@ -181,6 +181,9 @@ def reserver(code: str, donnees: Choix, db: Session = Depends(get_db)) -> dict:
 @router.post("/api/r/{code}/annuler")
 def annuler(code: str, db: Session = Depends(get_db)) -> dict:
     freiner(code)
+    lien = Lien(code, db)
+    une_a_la_fois(db, lien.commerce.id)
+    db.expire_all()
     lien = Lien(code, db)
     if lien.rdv is None:
         return {"annule": True}

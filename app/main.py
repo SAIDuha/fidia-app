@@ -9,16 +9,18 @@ import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
-from fastapi import FastAPI, Request, Response
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import event
+from sqlalchemy.exc import IntegrityError, OperationalError
 
-from . import legal
-from .config import BASE_DIR, SECRET_KEY_FIXEE, SMS_MODE, SMS_REPONSES_SECONDES, SMS_TOURNEE_MINUTES, URL_PUBLIQUE
-from .db import Base, ajouter_colonnes_manquantes, engine
+from . import legal, veille
+from .anti_essais import depasse
+from .config import BASE_DIR, COOKIE_SECURE, SECRET_KEY_FIXEE, SMS_MODE, SMS_REPONSES_SECONDES, SMS_TOURNEE_MINUTES, URL_PUBLIQUE
+from .db import Base, SessionLocal, ajouter_colonnes_manquantes, engine, fermer_api_publique, seul_a_tourner
 from .routers import affiche, agenda, auth, client, clientes, commerce, demandes, fermetures, importer, reponses, reserver, sms
 
 logger = logging.getLogger("fidia")
@@ -31,48 +33,76 @@ REPONSES_VUES: dict = {}  # réponses OVH déjà lues (voir ovh.relever_reponses
 
 def reponses_une_fois() -> None:
     """Entre deux tournées : juste les réponses des clients, et l'e-mail au commerçant s'il y en a."""
-    from .db import SessionLocal
     from .mails import tournee_mails
     from .ovh import relever_reponses
-    with SessionLocal() as db:
-        recues = relever_reponses(db, vues=REPONSES_VUES)
-        if recues:
-            journal.info("OVH : %s réponse(s)", recues)
-            tournee_mails(db)
+    with seul_a_tourner() as seul:
+        if not seul:
+            return
+        with SessionLocal() as db:
+            recues = relever_reponses(db, vues=REPONSES_VUES)
+            veille.ovh_repond()
+            if recues:
+                journal.info("OVH : %s réponse(s)", recues)
+                tournee_mails(db)
+
+
+def _etape(nom: str, faire) -> None:
+    """Chaque étape de la tournée a sa propre session : si l'une échoue, les suivantes se font quand même."""
+    try:
+        with SessionLocal() as db:
+            faire(db)
+    except Exception as exc:
+        journal.exception("Tournée, étape « %s » impossible", nom)
+        if nom == "reponses":
+            veille.ovh_muet(exc)
+        else:
+            veille.prevenir("etape:" + nom, f"une tâche automatique a échoué ({nom})", f"Raison : {type(exc).__name__}.",
+                            "Fidia réessaie dans 10 minutes. Si ce mail revient, montrez-le à Claude.")
 
 
 def tournee_une_fois() -> None:
-    from .db import SessionLocal
+    from .mails import tournee_mails
+    from .menage import oublier_anciens, supprimer_non_confirmes
+    from .sauvegarde import chaque_nuit
     from .sms import tournee
-    with SessionLocal() as db:
-        if SMS_MODE == "ovh":
-            # D'abord les réponses et les STOP : on ne relance pas quelqu'un qui vient de dire STOP.
-            from .ovh import relever_reponses, relire_liste_noire
-            try:
-                recues, stops = relever_reponses(db, vues=REPONSES_VUES), relire_liste_noire(db)
-                if recues or stops:
-                    journal.info("OVH : %s réponse(s), %s STOP", recues, stops)
-            except Exception:
-                journal.exception("Lecture des réponses OVH impossible")
+
+    def reponses(db):
+        from .ovh import relever_reponses, relire_liste_noire
+        recues, stops = relever_reponses(db, vues=REPONSES_VUES), relire_liste_noire(db)
+        veille.ovh_repond()
+        if recues or stops:
+            journal.info("OVH : %s réponse(s), %s STOP", recues, stops)
+
+    def envois(db):
         bilan = tournee(db)
-        from .mails import tournee_mails
-        try:
-            mails = tournee_mails(db)
-            if any(mails.values()):
-                journal.info("E-mails automatiques : %s", mails)
-        except Exception:
-            journal.exception("Les e-mails automatiques ont échoué")
-        from .menage import oublier_anciens
-        try:
-            from .menage import supprimer_non_confirmes
-            supprimer_non_confirmes(db)
-            oublies = oublier_anciens(db)
-            if oublies:
-                journal.info("Ménage : %s client(s) sans passage depuis 3 ans supprimé(s)", oublies)
-        except Exception:
-            journal.exception("Ménage des anciens clients impossible")
-    if bilan["envoyes"] or bilan["quota"] or bilan["echecs"]:
-        journal.info("Tournée des SMS : %s", bilan)
+        if bilan["envoyes"] or bilan["quota"] or bilan["echecs"] or bilan["plantes"]:
+            journal.info("Tournée des SMS : %s", bilan)
+        veille.bilan_tournee(bilan)
+
+    def courriels(db):
+        mails = tournee_mails(db)
+        if any(mails.values()):
+            journal.info("E-mails automatiques : %s", mails)
+
+    def menage(db):
+        supprimer_non_confirmes(db)
+        oublies = oublier_anciens(db)
+        if oublies:
+            journal.info("Ménage : %s client(s) sans passage depuis 3 ans supprimé(s)", oublies)
+
+    with seul_a_tourner() as seul:
+        if seul:
+            if SMS_MODE == "ovh":
+                # D'abord les réponses et les STOP : on ne relance pas quelqu'un qui vient de dire STOP.
+                _etape("reponses", reponses)
+            _etape("envois", envois)
+            _etape("e-mails", courriels)
+            # La sauvegarde avant le ménage : ce qui est effacé cette nuit est encore dans celle d'hier.
+            _etape("sauvegarde", lambda db: chaque_nuit())
+            _etape("menage", menage)
+            if SMS_MODE == "ovh":
+                _etape("credits", lambda db: veille.regarder_credits())
+    veille.tournee_passee()
 
 
 async def tournee_reguliere() -> None:
@@ -94,6 +124,7 @@ async def tournee_reguliere() -> None:
                     await asyncio.to_thread(reponses_une_fois)
                 except Exception as exc:  # OVH ne répond pas : on réessaie dans 30 secondes
                     journal.warning("Lecture des réponses OVH impossible : %s", exc)
+                    await asyncio.to_thread(veille.ovh_muet, exc)
 
 
 @asynccontextmanager
@@ -104,13 +135,19 @@ async def cycle_de_vie(_app):
         tache.cancel()
 
 
-app = FastAPI(title="Fidia", version="0.1.0", docs_url="/api/docs", redoc_url=None, lifespan=cycle_de_vie)
+# En ligne, la liste technique des adresses de l'API n'est pas publique.
+app = FastAPI(title="Fidia", version="0.1.0", docs_url=None if COOKIE_SECURE else "/api/docs",
+              openapi_url=None if COOKIE_SECURE else "/openapi.json", redoc_url=None, lifespan=cycle_de_vie)
 # Les fichiers partent compressés : espace.js et style.css pèsent 4 à 5 fois moins.
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 # V1 : les tables sont créées au démarrage. Plus tard, on passera à des migrations (Alembic).
 Base.metadata.create_all(bind=engine)
 ajouter_colonnes_manquantes()
+try:
+    fermer_api_publique()
+except Exception:  # jamais une raison de ne pas démarrer
+    logger.exception("Fermeture de l'API publique de la base impossible")
 
 if not SECRET_KEY_FIXEE:
     logger.warning("SECRET_KEY n'est pas fixée : les sessions seront perdues à chaque redémarrage.")
@@ -172,6 +209,38 @@ async def erreurs_en_francais(_: Request, exc: RequestValidationError) -> JSONRe
     return JSONResponse(status_code=422, content={"detail": message})
 
 
+@app.exception_handler(IntegrityError)
+async def deja_enregistre(_: Request, exc: IntegrityError) -> JSONResponse:
+    """Deux clics (ou deux appareils) ont enregistré la même chose au même moment : la base n'en garde qu'un."""
+    logger.warning("Doublon refusé par la base : %s", type(exc.orig).__name__)
+    return JSONResponse(status_code=409, content={"detail": "C'est déjà enregistré. Rechargez la page."})
+
+
+@app.exception_handler(OperationalError)
+async def base_occupee(request: Request, exc: OperationalError) -> JSONResponse:
+    logger.error("Base injoignable ou occupée sur %s : %s", request.url.path, type(exc.orig).__name__)
+    await asyncio.to_thread(veille.page_en_erreur, request.method, chemin_modele(request), exc)
+    return JSONResponse(status_code=503, content={"detail": "Fidia est très occupé. Réessayez dans quelques secondes."})
+
+
+@app.exception_handler(Exception)
+async def imprevu(request: Request, exc: Exception) -> JSONResponse:
+    await asyncio.to_thread(veille.page_en_erreur, request.method, chemin_modele(request), exc)
+    return JSONResponse(status_code=500, content={"detail": "Quelque chose s'est mal passé. L'équipe Fidia est prévenue."})
+
+
+def chemin_modele(request: Request) -> str:
+    """« /api/r/{code} » et pas le vrai code : il ne doit pas partir dans un e-mail."""
+    return getattr(request.scope.get("route"), "path", "") or "page inconnue"
+
+
+@app.api_route("/api/etat", methods=["GET", "HEAD"], include_in_schema=False)
+def etat() -> JSONResponse:
+    """Pour la surveillance extérieure : 200 si tout va bien, 503 sinon."""
+    bon, detail = veille.etat()
+    return JSONResponse(status_code=200 if bon else 503, content=detail, headers={"Cache-Control": "no-store"})
+
+
 @app.get("/api/sante", tags=["Système"])
 def sante() -> dict[str, str]:
     return {"statut": "ok"}
@@ -186,6 +255,9 @@ def diagnostic() -> dict:
     """
     import os
     import statistics
+
+    if depasse("diagnostic", 20, 60):
+        raise HTTPException(429, detail="Trop de mesures. Réessayez dans une minute.")
 
     from sqlalchemy import text as sql
 
@@ -301,6 +373,30 @@ async def mesurer(request: Request, call_next):
     reponse.headers["Server-Timing"] = f'app;dur={ms};desc="{compteur["sql"]} SQL"'
     if ms > 300:
         logger.warning("LENT %s %s : %d ms, %d requêtes SQL", request.method, request.url.path, ms, compteur["sql"])
+    return reponse
+
+
+CORPS_MAX = 3 * 1024 * 1024  # le plus gros envoi normal est un fichier de clients de 2 Mo
+_PROTECTIONS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "SAMEORIGIN",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Content-Security-Policy": "frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'",
+}
+if COOKIE_SECURE:
+    _PROTECTIONS["Strict-Transport-Security"] = "max-age=31536000"
+
+
+@app.middleware("http")
+async def protections(request: Request, call_next):
+    """Refuse les envois énormes avant de les lire, et donne au navigateur les consignes de sécurité habituelles."""
+    taille = request.headers.get("content-length", "")
+    if taille.isdigit() and int(taille) > CORPS_MAX:
+        reponse = JSONResponse(status_code=413, content={"detail": "Cet envoi est trop lourd."})
+    else:
+        reponse = await call_next(request)
+    for nom, valeur in _PROTECTIONS.items():
+        reponse.headers.setdefault(nom, valeur)
     return reponse
 
 

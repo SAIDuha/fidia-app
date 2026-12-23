@@ -153,3 +153,16 @@ def test_gros_fichier():
 def test_metier_maquillage():
     from app.metiers import METIERS, PRESTATIONS_PAR_DEFAUT
     assert set(PRESTATIONS_PAR_DEFAUT) == set(METIERS)
+
+
+def test_dermopigmentation_le_sms_ne_dit_pas_la_prestation():
+    salon = nouveau_commerce("Derma")
+    p = prestation(salon, "Camouflage de cicatrices", 365)
+    with SessionLocal() as db:
+        db.get(Commerce, id_commerce(code_de(salon))).metier = "maquillage"
+        db.commit()
+    ajouter(salon, [{"prenom": "Julie", "telephone": "0612000060", "visite": j(400), "prestation_id": p["id"]}])
+    assert salon.post("/api/sms/tournee").json()["envoyes"] == 1
+    with SessionLocal() as db:
+        texte = db.query(Sms).filter(Sms.commerce_id == id_commerce(code_de(salon))).one().texte
+    assert "cicatrice" not in texte.lower() and "votre dernière visite" in texte

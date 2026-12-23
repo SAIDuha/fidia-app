@@ -2850,3 +2850,11 @@ body.cl-page .cl-v2 .cl-carte .cl-tampons i.cadeau { font-size: 11px; }
   #cs-imp-outils .imp-fichier b { display: none; }
   .imp-col li:nth-child(n+4) { display: none; }
 }
+
+/* Prestation choisie : quand la relance part, sur sa propre ligne */
+.ps-item.on { flex-wrap: wrap; row-gap: 10px; }
+.ps-relance { flex: 1 0 100%; display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; color: var(--grey); }
+@media (max-width: 700px) { .ps-item:not(.on) { flex-wrap: wrap; row-gap: 2px; } .ps-relance { flex-wrap: wrap; row-gap: 4px; } .ps-relance .ps-duree { min-height: 40px; font-size: 16px; } }
+
+.ps-item.on input.ps-nb { width: 3em; text-align: center; font-weight: 700; font-size: 16px; color: var(--ink); }
+.ps-relance [hidden] { display: none; }
